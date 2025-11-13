@@ -4,6 +4,7 @@ import { useAppDispatch, useAppSelector } from '../hooks/useRedux';
 import { login, clearError } from '../store/slices/authSlice';
 import { Button } from '../components/ui/button';
 import { Mail, Lock, Loader2, CheckCircle, MessageCircle, Sparkles } from 'lucide-react';
+import { toast } from 'sonner';
 
 export default function Login() {
   const [formData, setFormData] = useState({
@@ -34,8 +35,13 @@ export default function Login() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const result = await dispatch(login(formData));
+    
     if (login.fulfilled.match(result)) {
+      toast.success('Login successful!');
       navigate('/chat');
+    } else if (login.rejected.match(result)) {
+      const errorMessage = result.payload as string;
+      toast.error(errorMessage || 'Login failed');
     }
   };
 

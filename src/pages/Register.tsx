@@ -4,6 +4,7 @@ import { useAppDispatch, useAppSelector } from '../hooks/useRedux';
 import { register, clearError } from '../store/slices/authSlice';
 import { Button } from '../components/ui/button';
 import { Mail, Lock, User, UserCircle, Loader2, Sparkles, UserPlus } from 'lucide-react';
+import { toast } from 'sonner';
 
 export default function Register() {
   const [formData, setFormData] = useState({
@@ -28,7 +29,7 @@ export default function Register() {
     e.preventDefault();
     
     if (formData.password !== formData.confirmPassword) {
-      alert('Passwords do not match!');
+      toast.error('Passwords do not match!');
       return;
     }
 
@@ -37,13 +38,11 @@ export default function Register() {
     const result = await dispatch(register(registerData));
     
     if (register.fulfilled.match(result)) {
-      // Navigate to email verification page
-      navigate('/verify-email', { 
-        state: { 
-          email: formData.email,
-          name: formData.name
-        } 
-      });
+      toast.success('Registration successful! You can now login.');
+      navigate('/login');
+    } else if (register.rejected.match(result)) {
+      const errorMessage = result.payload as string;
+      toast.error(errorMessage || 'Registration failed');
     }
   };
 

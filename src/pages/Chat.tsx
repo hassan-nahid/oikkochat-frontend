@@ -18,6 +18,7 @@ import {
   setTyping,
 } from '../store/slices/chatSlice';
 import { updateFriendOnlineStatus, getOnlineFriends } from '../store/slices/friendsSlice';
+import { toast } from 'sonner';
 import { getMe } from '../store/slices/authSlice';
 import { getSocket } from '../config/socket';
 import { Send, Search, UserPlus, MoreVertical, Loader2, MessageCircle, Paperclip, Image as ImageIcon, X } from 'lucide-react';
@@ -255,7 +256,8 @@ export default function Chat() {
 
       try {
         setUploadProgress(10);
-        const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:5000/api/v1'}/message/send-file`, {
+        const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api/v1';
+        const response = await fetch(`${apiBaseUrl}/message/send-file`, {
           method: 'POST',
           headers: {
             'Authorization': `Bearer ${localStorage.getItem('accessToken')}`,
@@ -274,11 +276,16 @@ export default function Chat() {
           setUploadProgress(0);
         } else {
           // Mark as failed
+          const errorData = await response.json();
+          toast.error(errorData.message || 'Failed to upload file');
           dispatch(markMessageFailed({ tempId, conversationId: activeConversation }));
           setUploadProgress(0);
         }
-      } catch (error) {
+      } catch (error: unknown) {
         console.error('Failed to send file:', error);
+        const err = error as { response?: { data?: { message?: string } } };
+        const errorMessage = err?.response?.data?.message || 'Failed to upload file. Please try again.';
+        toast.error(errorMessage);
         dispatch(markMessageFailed({ tempId, conversationId: activeConversation }));
         setUploadProgress(0);
       } finally {

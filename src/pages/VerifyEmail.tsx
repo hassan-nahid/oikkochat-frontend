@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router';
 import { Button } from '../components/ui/button';
 import { Mail, Loader2, ShieldCheck } from 'lucide-react';
 import { api } from '../config/api';
+import { toast } from 'sonner';
 
 export default function VerifyEmail() {
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
@@ -94,6 +95,7 @@ export default function VerifyEmail() {
 
       // Only redirect if verification was successful
       if (response.data.success) {
+        toast.success('Email verified successfully!');
         setSuccess('Email verified successfully! Redirecting to login...');
         
         setTimeout(() => {
@@ -105,7 +107,9 @@ export default function VerifyEmail() {
     } catch (err: unknown) {
       // On error, stay on the page and show error message
       const error = err as { response?: { data?: { message?: string } } };
-      setError(error.response?.data?.message || 'Invalid OTP. Please try again.');
+      const errorMsg = error.response?.data?.message || 'Invalid OTP. Please try again.';
+      toast.error(errorMsg);
+      setError(errorMsg);
       setOtp(['', '', '', '', '', '']);
       document.getElementById('otp-0')?.focus();
       setLoading(false); // Stop loading immediately on error
@@ -126,13 +130,16 @@ export default function VerifyEmail() {
         name,
       });
 
+      toast.success('New OTP sent to your email!');
       setSuccess('New OTP sent to your email!');
       setCountdown(120); // 2 minutes cooldown
       setTimeout(() => setSuccess(''), 3000);
     } catch (err: unknown) {
       const error = err as { response?: { data?: { message?: string } } };
       console.error('OTP Send Error:', error);
-      setError(error.response?.data?.message || 'Failed to resend OTP. Please try again.');
+      const errorMsg = error.response?.data?.message || 'Failed to resend OTP. Please try again.';
+      toast.error(errorMsg);
+      setError(errorMsg);
     } finally {
       setResendLoading(false);
     }
