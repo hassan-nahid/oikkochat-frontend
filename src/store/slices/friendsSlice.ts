@@ -2,6 +2,7 @@ import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import type { PayloadAction } from '@reduxjs/toolkit';
 import api from '../../config/api';
 import type { FriendsState, IUser } from '../../types';
+import { getMe } from './authSlice';
 
 const initialState: FriendsState = {
   friends: [],
@@ -297,22 +298,22 @@ const friendsSlice = createSlice({
         state.error = action.payload as string;
       })
       // Listen to auth/getMe to update friends list and requests
-      .addCase('auth/getMe/fulfilled', (state, action: PayloadAction<IUser>) => {
+      .addCase(getMe.fulfilled, (state, action) => {
         const user = action.payload;
         
         // Update friends list
         if (user.friends && Array.isArray(user.friends)) {
-          state.friends = user.friends.filter((f): f is IUser => typeof f === 'object' && f !== null);
+          state.friends = user.friends.filter((f: string | IUser): f is IUser => typeof f === 'object' && f !== null);
         }
         
         // Update sent requests
         if (user.sentRequests && Array.isArray(user.sentRequests)) {
-          state.friendRequests.sent = user.sentRequests.filter((f): f is IUser => typeof f === 'object' && f !== null);
+          state.friendRequests.sent = user.sentRequests.filter((f: string | IUser): f is IUser => typeof f === 'object' && f !== null);
         }
         
         // Update received requests
         if (user.pendingRequests && Array.isArray(user.pendingRequests)) {
-          state.friendRequests.received = user.pendingRequests.filter((f): f is IUser => typeof f === 'object' && f !== null);
+          state.friendRequests.received = user.pendingRequests.filter((f: string | IUser): f is IUser => typeof f === 'object' && f !== null);
         }
       });
   },
