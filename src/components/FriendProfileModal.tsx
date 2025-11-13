@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { X, UserMinus, Ban, AlertTriangle } from 'lucide-react';
 import { useAppDispatch } from '../hooks/useRedux';
 import { removeFriend, blockUser, unblockUser, reportFriend } from '../store/slices/friendsSlice';
+import { getMe } from '../store/slices/authSlice';
+import { fetchConversations } from '../store/slices/chatSlice';
 import { Button } from './ui/button';
 
 interface FriendProfileModalProps {
@@ -32,6 +34,9 @@ export default function FriendProfileModal({ isOpen, onClose, friend }: FriendPr
     setActionLoading(true);
     try {
       await dispatch(removeFriend(friend._id)).unwrap();
+      // Refresh user data and conversations
+      await dispatch(getMe()).unwrap();
+      dispatch(fetchConversations());
       onClose();
     } catch (error) {
       console.error('Failed to remove friend:', error);
@@ -46,6 +51,9 @@ export default function FriendProfileModal({ isOpen, onClose, friend }: FriendPr
     setActionLoading(true);
     try {
       await dispatch(blockUser(friend._id)).unwrap();
+      // Refresh user data and conversations
+      await dispatch(getMe()).unwrap();
+      dispatch(fetchConversations());
       onClose();
     } catch (error) {
       console.error('Failed to block user:', error);
@@ -59,6 +67,8 @@ export default function FriendProfileModal({ isOpen, onClose, friend }: FriendPr
     setActionLoading(true);
     try {
       await dispatch(unblockUser(friend._id)).unwrap();
+      // Refresh user data
+      await dispatch(getMe()).unwrap();
       onClose();
     } catch (error) {
       console.error('Failed to unblock user:', error);
@@ -76,6 +86,8 @@ export default function FriendProfileModal({ isOpen, onClose, friend }: FriendPr
     setActionLoading(true);
     try {
       await dispatch(reportFriend({ userId: friend._id, reason: reportReason })).unwrap();
+      // Refresh user data
+      await dispatch(getMe()).unwrap();
       alert('User reported successfully');
       setShowReportDialog(false);
       setReportReason('');

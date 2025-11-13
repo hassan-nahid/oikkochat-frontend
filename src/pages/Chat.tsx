@@ -130,6 +130,7 @@ export default function Chat() {
       socket.on('friend-request-sent', () => {
         // Refetch user data to update sent requests list
         dispatch(getMe());
+        dispatch(fetchConversations());
       });
 
       // Listen for friend request received
@@ -137,6 +138,7 @@ export default function Chat() {
         // Refetch user data to update friend requests
         dispatch(getMe());
         dispatch(fetchConversations());
+        dispatch(getOnlineFriends());
       });
 
       // Listen for friend request accepted
@@ -158,6 +160,22 @@ export default function Chat() {
         // Refetch online friends
         dispatch(getOnlineFriends());
       });
+
+      // Listen for friend removed
+      socket.on('friend-removed', () => {
+        // Refetch user data to update friends list
+        dispatch(getMe());
+        // Refetch conversations
+        dispatch(fetchConversations());
+      });
+
+      // Listen for user blocked
+      socket.on('user-blocked', () => {
+        // Refetch user data to update blocked list
+        dispatch(getMe());
+        // Refetch conversations
+        dispatch(fetchConversations());
+      });
     }
 
     return () => {
@@ -176,6 +194,8 @@ export default function Chat() {
         socket.off('friend-request-received');
         socket.off('friend-request-accepted');
         socket.off('friend-added');
+        socket.off('friend-removed');
+        socket.off('user-blocked');
       }
     };
   }, [isAuthenticated, navigate, dispatch]);

@@ -270,32 +270,10 @@ const chatSlice = createSlice({
         state.error = action.payload as string;
       })
       // Send message
-      .addCase(sendMessage.fulfilled, (state, action) => {
-        const message = action.payload;
-        
-        // Handle both populated (sender/receiver as object) and unpopulated formats
-        const senderId = typeof message.sender === 'object' && message.sender?._id 
-          ? message.sender._id 
-          : (message.senderId || message.sender);
-        const receiverId = typeof message.receiver === 'object' && message.receiver?._id
-          ? message.receiver._id
-          : (message.receiverId || message.receiver);
-        
-        // For sent messages, use receiverId as the conversation key
-        const conversationKey = receiverId;
-        
-        if (!state.messages[conversationKey]) {
-          state.messages[conversationKey] = [];
-        }
-        
-        // Normalize the message format for storage
-        const normalizedMessage = {
-          ...message,
-          senderId,
-          receiverId,
-        };
-        
-        state.messages[conversationKey].push(normalizedMessage);
+      .addCase(sendMessage.fulfilled, (state) => {
+        // Message is already handled by optimistic UI (addOptimisticMessage + reconcileMessage)
+        // No need to add it here again
+        state.loading = false;
       })
       // Mark as read
       .addCase(markAsRead.fulfilled, (state, action) => {

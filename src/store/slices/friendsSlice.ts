@@ -295,6 +295,25 @@ const friendsSlice = createSlice({
       .addCase(getOnlineFriends.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload as string;
+      })
+      // Listen to auth/getMe to update friends list and requests
+      .addCase('auth/getMe/fulfilled', (state, action: PayloadAction<IUser>) => {
+        const user = action.payload;
+        
+        // Update friends list
+        if (user.friends && Array.isArray(user.friends)) {
+          state.friends = user.friends.filter((f): f is IUser => typeof f === 'object' && f !== null);
+        }
+        
+        // Update sent requests
+        if (user.sentRequests && Array.isArray(user.sentRequests)) {
+          state.friendRequests.sent = user.sentRequests.filter((f): f is IUser => typeof f === 'object' && f !== null);
+        }
+        
+        // Update received requests
+        if (user.pendingRequests && Array.isArray(user.pendingRequests)) {
+          state.friendRequests.received = user.pendingRequests.filter((f): f is IUser => typeof f === 'object' && f !== null);
+        }
       });
   },
 });
