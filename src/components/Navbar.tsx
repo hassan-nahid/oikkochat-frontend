@@ -25,7 +25,7 @@ export default function Navbar() {
               <MessageCircle className="h-8 w-8 text-blue-600 transform group-hover:scale-110 transition-transform duration-300" />
             </div>
             <span className="text-xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-              ChatApp
+              Oikko.me
             </span>
           </Link>
 
