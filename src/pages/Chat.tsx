@@ -28,6 +28,7 @@ import AddFriendModal from '../components/AddFriendModal';
 import { FriendRequestsPanel } from '../components/FriendRequestsPanel';
 import FriendProfileModal from '../components/FriendProfileModal';
 import type { IMessage } from '../types';
+import VideoCall from '../components/VideoCall';
 
 export default function Chat() {
   const dispatch = useAppDispatch();
@@ -45,7 +46,9 @@ export default function Chat() {
   const [isSending, setIsSending] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const typingTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const socket = getSocket();
 
   useEffect(() => {
     if (!isAuthenticated) {
@@ -59,7 +62,7 @@ export default function Chat() {
     // Initialize socket listeners
     const socket = getSocket();
 
-    
+
     if (socket) {
       // Debug: Log ALL socket events
       socket.onAny((eventName, ...args) => {
@@ -89,11 +92,11 @@ export default function Chat() {
         console.log('👁️ Messages read event received:', {
           conversationId: data.conversationId,
           readBy: data.readBy,
-          currentMessages: messages[activeConversation || '']?.map(m => ({ 
-            id: m._id, 
-            status: m.status, 
-            senderId: m.senderId, 
-            receiverId: m.receiverId 
+          currentMessages: messages[activeConversation || '']?.map(m => ({
+            id: m._id,
+            status: m.status,
+            senderId: m.senderId,
+            receiverId: m.receiverId
           }))
         });
         // Update read status for messages in this conversation read by the other user
@@ -204,12 +207,12 @@ export default function Chat() {
   useEffect(() => {
     if (activeConversation) {
       dispatch(fetchMessages(activeConversation));
-      
+
       // Find conversation to get conversationId and mark messages as read
-      const conversation = conversations.find(c => 
+      const conversation = conversations.find(c =>
         Array.isArray(c.participants) && c.participants.includes(activeConversation)
       );
-      
+
       if (conversation && conversation.unreadCount > 0) {
         dispatch(markAsRead(conversation._id));
       }
@@ -295,7 +298,7 @@ export default function Chat() {
       // Send text message with optimistic UI
       const messageContent = messageInput.trim();
       const tempId = `tmp-${Date.now()}`;
-      
+
       const optimisticMessage = {
         _id: tempId,
         senderId: user?._id,
@@ -336,18 +339,20 @@ export default function Chat() {
   const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
-      setSelectedFile(file);
-      
-      // Create preview for images
-      if (file.type.startsWith('image/')) {
-        const reader = new FileReader();
-        reader.onloadend = () => {
-          setFilePreview(reader.result as string);
-        };
-        reader.readAsDataURL(file);
-      } else {
-        setFilePreview(null);
+      // Only allow image files
+      if (!file.type.startsWith('image/')) {
+        toast.error('Only image files are allowed');
+        return;
       }
+
+      setSelectedFile(file);
+
+      // Create preview for images
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setFilePreview(reader.result as string);
+      };
+      reader.readAsDataURL(file);
     }
   };
 
@@ -450,7 +455,7 @@ export default function Chat() {
                   </svg>
                 </button>
                 <div className="relative">
-                  { /* Use friend info if available */ }
+                  { /* Use friend info if available */}
                   {friends && friends.length > 0 && friends.find(f => f._id === activeConversation) ? (
                     (() => {
                       const af = friends.find(f => f._id === activeConversation);
@@ -480,29 +485,36 @@ export default function Chat() {
                   <p className="text-xs md:text-sm text-gray-500">
                     {isActiveUserTyping ? 'typing...' : isActiveUserOnline ? 'Online' : 'Offline'}
                   </p>
-                  {/* <p className="text-xs text-gray-400">{activeConversation}</p> */}
                 </div>
               </div>
-              <Button 
-                variant="ghost" 
-                size="sm"
-                onClick={() => setIsFriendProfileOpen(true)}
-                title="View friend profile"
-              >
-                <MoreVertical className="h-5 w-5" />
-              </Button>
+
+              <div className="flex items-center gap-2">
+                <VideoCall
+                  socket={socket}
+                  receiverId={activeConversation}
+                  receiverName={friends.find(f => f._id === activeConversation)?.name || 'Friend'}
+                />
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => setIsFriendProfileOpen(true)}
+                  title="View friend profile"
+                >
+                  <MoreVertical className="h-5 w-5" />
+                </Button>
+              </div>
             </div>
 
             {/* Messages Area */}
-            <div 
+            <div
               className="flex-1 overflow-y-auto p-4 md:p-6 space-y-4"
               onClick={() => {
                 // Mark messages as read when user clicks in the chat area
                 if (activeConversation) {
-                  const conversation = conversations.find(c => 
+                  const conversation = conversations.find(c =>
                     Array.isArray(c.participants) && c.participants.includes(activeConversation)
                   );
-                  
+
                   if (conversation && conversation.unreadCount > 0) {
                     console.log('📖 Marking messages as read on chat area click');
                     dispatch(markAsRead(conversation._id));
@@ -522,23 +534,23 @@ export default function Chat() {
                 <>
                   {activeMessages.map((message, index) => {
                     const isSentByMe = message.senderId === user?._id;
-                    
+
                     // Debug: Log message alignment
                     if (index === 0) {
                       console.log('👤 Current user ID:', user?._id);
                       console.log('💬 First message senderId:', message.senderId);
                       console.log('📍 Is sent by me?', isSentByMe);
                     }
-                    
-                    const showDate = index === 0 || 
-                      new Date(activeMessages[index - 1].createdAt).toDateString() !== 
+
+                    const showDate = index === 0 ||
+                      new Date(activeMessages[index - 1].createdAt).toDateString() !==
                       new Date(message.createdAt).toDateString();
-                    
+
                     const messageDate = new Date(message.createdAt);
                     const today = new Date();
                     const isToday = messageDate.toDateString() === today.toDateString();
                     const isYesterday = new Date(today.setDate(today.getDate() - 1)).toDateString() === messageDate.toDateString();
-                    
+
                     let dateLabel = '';
                     if (showDate) {
                       if (isToday) dateLabel = 'Today';
@@ -556,14 +568,13 @@ export default function Chat() {
                             </div>
                           </div>
                         )}
-                        
+
                         {/* Message bubble */}
                         <div className={`flex ${isSentByMe ? 'justify-end' : 'justify-start'}`}>
                           <div className={`flex flex-col ${isSentByMe ? 'items-end' : 'items-start'} max-w-md`}>
                             {/* Sender name - show for both sent and received */}
-                            <span className={`text-xs font-semibold mb-1 ${isSentByMe ? 'mr-2' : 'ml-2'} ${
-                              isSentByMe ? 'text-blue-600' : 'text-gray-700'
-                            }`}>
+                            <span className={`text-xs font-semibold mb-1 ${isSentByMe ? 'mr-2' : 'ml-2'} ${isSentByMe ? 'text-blue-600' : 'text-gray-700'
+                              }`}>
                               {isSentByMe ? (
                                 'You'
                               ) : (
@@ -571,13 +582,12 @@ export default function Chat() {
                                 (message as any).sender?.name || 'Friend'
                               )}
                             </span>
-                            
+
                             <div
-                              className={`px-4 py-2 rounded-lg ${
-                                isSentByMe
-                                  ? 'bg-blue-600 text-white rounded-br-none'
-                                  : 'bg-gray-200 text-gray-900 rounded-bl-none'
-                              }`}
+                              className={`px-4 py-2 rounded-lg ${isSentByMe
+                                ? 'bg-blue-600 text-white rounded-br-none'
+                                : 'bg-gray-200 text-gray-900 rounded-bl-none'
+                                }`}
                             >
                               {/* Image Message */}
                               {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
@@ -591,7 +601,7 @@ export default function Chat() {
                                   />
                                 </div>
                               )}
-                              
+
                               {/* Video Message */}
                               {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
                               {((message as any).messageType === 'VIDEO' || message.type === 'video') && message.fileUrl && (
@@ -605,40 +615,38 @@ export default function Chat() {
                                   </video>
                                 </div>
                               )}
-                              
+
                               {/* File Message */}
                               {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-                              {((message as any).messageType === 'FILE' || message.type === 'file' || 
+                              {((message as any).messageType === 'FILE' || message.type === 'file' ||
                                 /* eslint-disable-next-line @typescript-eslint/no-explicit-any */
                                 (message as any).messageType === 'AUDIO' || message.type === 'audio') && message.fileUrl && (
-                                <div className={`flex items-center space-x-2 p-3 rounded ${
-                                  isSentByMe ? 'bg-blue-700' : 'bg-gray-300'
-                                }`}>
-                                  <Paperclip className="h-5 w-5" />
-                                  <div className="flex-1 min-w-0">
-                                    <p className="text-sm font-medium truncate">
-                                      {message.fileName || 'Download file'}
-                                    </p>
-                                    <a
-                                      href={message.fileUrl}
-                                      target="_blank"
-                                      rel="noopener noreferrer"
-                                      className={`text-xs underline hover:no-underline ${
-                                        isSentByMe ? 'text-blue-100' : 'text-blue-600'
-                                      }`}
-                                    >
-                                      Download
-                                    </a>
+                                  <div className={`flex items-center space-x-2 p-3 rounded ${isSentByMe ? 'bg-blue-700' : 'bg-gray-300'
+                                    }`}>
+                                    <Paperclip className="h-5 w-5" />
+                                    <div className="flex-1 min-w-0">
+                                      <p className="text-sm font-medium truncate">
+                                        {message.fileName || 'Download file'}
+                                      </p>
+                                      <a
+                                        href={message.fileUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className={`text-xs underline hover:no-underline ${isSentByMe ? 'text-blue-100' : 'text-blue-600'
+                                          }`}
+                                      >
+                                        Download
+                                      </a>
+                                    </div>
                                   </div>
-                                </div>
-                              )}
-                              
+                                )}
+
                               {/* Text Content */}
                               {message.content && (
                                 <p className="wrap-break-word">{message.content}</p>
                               )}
                             </div>
-                            
+
                             {/* Timestamp and status */}
                             <div className={`flex items-center space-x-1 mt-1 ${isSentByMe ? 'mr-2' : 'ml-2'}`}>
                               <span className="text-xs text-gray-500">
@@ -648,7 +656,7 @@ export default function Chat() {
                                   hour12: true
                                 })}
                               </span>
-                              
+
                               {/* Status indicators for sent messages */}
                               {isSentByMe && (
                                 <span className="text-xs flex items-center gap-1">
@@ -678,7 +686,7 @@ export default function Chat() {
                       </div>
                     );
                   })}
-                  
+
                   {/* Typing indicator */}
                   {isActiveUserTyping && (
                     <div className="flex justify-start">
@@ -730,7 +738,7 @@ export default function Chat() {
                         <span>{uploadProgress}%</span>
                       </div>
                       <div className="w-full bg-gray-300 rounded-full h-2">
-                        <div 
+                        <div
                           className="bg-blue-600 h-2 rounded-full transition-all duration-300"
                           style={{ width: `${uploadProgress}%` }}
                         ></div>
@@ -739,7 +747,7 @@ export default function Chat() {
                   )}
                 </div>
               )}
-              
+
               <form onSubmit={handleSendMessage} className="flex items-center space-x-2">
                 {/* File Input (Hidden) */}
                 <input
@@ -747,9 +755,9 @@ export default function Chat() {
                   type="file"
                   onChange={handleFileSelect}
                   className="hidden"
-                  accept="image/*,video/*,.pdf,.doc,.docx,.txt"
+                  accept="image/*"
                 />
-                
+
                 {/* Image Upload Button */}
                 <Button
                   type="button"
@@ -762,7 +770,7 @@ export default function Chat() {
                 >
                   <ImageIcon className="h-4 w-4 md:h-5 md:w-5" />
                 </Button>
-                
+
                 {/* Text Input */}
                 <input
                   type="text"
@@ -771,10 +779,10 @@ export default function Chat() {
                   onFocus={() => {
                     // Mark messages as read when user focuses on input
                     if (activeConversation) {
-                      const conversation = conversations.find(c => 
+                      const conversation = conversations.find(c =>
                         Array.isArray(c.participants) && c.participants.includes(activeConversation)
                       );
-                      
+
                       if (conversation && conversation.unreadCount > 0) {
                         console.log('📖 Marking messages as read on input focus');
                         dispatch(markAsRead(conversation._id));
@@ -785,10 +793,10 @@ export default function Chat() {
                   className="flex-1 px-3 md:px-4 py-2 text-sm md:text-base border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                   disabled={isSending}
                 />
-                
+
                 {/* Send Button */}
-                <Button 
-                  type="submit" 
+                <Button
+                  type="submit"
                   disabled={(!messageInput.trim() && !selectedFile) || isSending}
                   className="relative p-2"
                 >
