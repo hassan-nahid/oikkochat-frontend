@@ -27,12 +27,30 @@ export const useVideoCall = (socket: Socket | null) => {
     const connectionRef = useRef<RTCPeerConnection | null>(null);
     const { user } = useAppSelector((state) => state.auth);
 
-    // ICE servers configuration
+    // ICE servers configuration with TURN for cross-network connectivity
     const rtcConfig = {
         iceServers: [
+            // STUN servers for NAT traversal
             { urls: 'stun:stun.l.google.com:19302' },
-            { urls: 'stun:global.stun.twilio.com:3478' }
-        ]
+            { urls: 'stun:global.stun.twilio.com:3478' },
+            // Free TURN servers for relaying when direct connection fails
+            {
+                urls: 'turn:openrelay.metered.ca:80',
+                username: 'openrelayproject',
+                credential: 'openrelayproject',
+            },
+            {
+                urls: 'turn:openrelay.metered.ca:443',
+                username: 'openrelayproject',
+                credential: 'openrelayproject',
+            },
+            {
+                urls: 'turn:openrelay.metered.ca:443?transport=tcp',
+                username: 'openrelayproject',
+                credential: 'openrelayproject',
+            },
+        ],
+        iceCandidatePoolSize: 10,
     };
 
     // Initialize audio
