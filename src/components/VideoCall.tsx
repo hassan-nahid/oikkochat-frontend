@@ -1,9 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { Phone, Video, X, Mic, MicOff, VideoOff } from 'lucide-react';
+import { Phone, Video, X } from 'lucide-react';
 import { useVideoCall } from '../hooks/useVideoCall';
 import { Socket } from 'socket.io-client';
 import { Button } from './ui/button';
-import { cn } from '../lib/utils';
 
 interface VideoCallProps {
     socket: Socket | null;

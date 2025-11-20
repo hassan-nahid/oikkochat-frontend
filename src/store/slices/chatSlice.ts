@@ -118,7 +118,7 @@ const chatSlice = createSlice({
     addMessage: (state, action: PayloadAction<IMessage>) => {
       const message = action.payload;
       const conversationKey = message.receiverId;
-      
+
       if (!state.messages[conversationKey]) {
         state.messages[conversationKey] = [];
       }
@@ -126,28 +126,28 @@ const chatSlice = createSlice({
     },
     receiveMessage: (state, action: PayloadAction<any>) => {
       const message = action.payload;
-      
+
       // Handle both populated (sender as object) and unpopulated (senderId as string) formats
-      const senderId = typeof message.sender === 'object' && message.sender?._id 
-        ? message.sender._id 
+      const senderId = typeof message.sender === 'object' && message.sender?._id
+        ? message.sender._id
         : (message.senderId || message.sender);
       const receiverId = typeof message.receiver === 'object' && message.receiver?._id
         ? message.receiver._id
         : (message.receiverId || message.receiver);
-      
+
       // The senderId is the person who sent it (the friend)
       // We want to add it to that friend's conversation
       const conversationKey = senderId;
-      
+
       if (!state.messages[conversationKey]) {
         state.messages[conversationKey] = [];
       }
-      
+
       // Check if message already exists (avoid duplicates)
       const existingMessage = state.messages[conversationKey].find(
         m => m._id === message._id
       );
-      
+
       if (!existingMessage) {
         // Normalize the message format for storage
         const normalizedMessage = {
@@ -158,9 +158,9 @@ const chatSlice = createSlice({
         };
         state.messages[conversationKey].push(normalizedMessage);
       }
-      
+
       // Update conversation
-      const conversation = state.conversations.find(c => 
+      const conversation = state.conversations.find(c =>
         Array.isArray(c.participants) && c.participants.includes(senderId)
       );
       if (conversation) {
@@ -189,16 +189,16 @@ const chatSlice = createSlice({
       // readBy is the person who READ the messages (receiver)
       // We need to mark messages sent TO readBy as 'read'
       // Messages are stored in state.messages[otherUserId]
-      
+
       const { readBy } = action.payload;
-      
-     
-      
+
+
+
       // The messages with readBy are stored in state.messages[readBy]
       if (state.messages[readBy]) {
         let updatedCount = 0;
-        const beforeUpdate = state.messages[readBy].map(m => ({id: m._id, status: m.status, senderId: m.senderId, receiverId: m.receiverId}));
-        
+        const beforeUpdate = state.messages[readBy].map(m => ({ id: m._id, status: m.status, senderId: m.senderId, receiverId: m.receiverId }));
+
         state.messages[readBy] = state.messages[readBy].map(msg => {
           // Mark messages as read where receiverId === readBy (messages TO the person who read them)
           // These are messages the current user SENT to readBy
@@ -212,8 +212,8 @@ const chatSlice = createSlice({
           }
           return msg;
         });
-        
-        const afterUpdate = state.messages[readBy].map(m => ({id: m._id, status: m.status}));
+
+        const afterUpdate = state.messages[readBy].map(m => ({ id: m._id, status: m.status }));
         console.log(`📊 Before:`, beforeUpdate);
         console.log(`📊 After:`, afterUpdate);
         console.log(`📊 Updated ${updatedCount} messages to read status`);
@@ -249,13 +249,13 @@ const chatSlice = createSlice({
         state.loading = false;
         // Normalize messages to have senderId and receiverId
         const normalizedMessages = action.payload.messages.map((msg: any) => {
-          const senderId = typeof msg.sender === 'object' && msg.sender?._id 
-            ? msg.sender._id 
+          const senderId = typeof msg.sender === 'object' && msg.sender?._id
+            ? msg.sender._id
             : (msg.senderId || msg.sender);
           const receiverId = typeof msg.receiver === 'object' && msg.receiver?._id
             ? msg.receiver._id
             : (msg.receiverId || msg.receiver);
-          
+
           return {
             ...msg,
             senderId,
