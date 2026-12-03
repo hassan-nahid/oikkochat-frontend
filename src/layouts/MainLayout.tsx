@@ -1,6 +1,7 @@
 import { Outlet, useLocation } from "react-router";
 import Navbar from "../components/Navbar";
 import Footer from "../components/Footer";
+import InstallPwaBanner from "../components/InstallPwaBanner";
 import App from "../App";
 
 const MainLayout = () => {
@@ -15,6 +16,7 @@ const MainLayout = () => {
         <Outlet />
       </main>
       {!isChatRoute && <Footer />}
+      <InstallPwaBanner />
     </div>
   );
 };
