@@ -3,6 +3,11 @@ import type { Socket } from 'socket.io-client';
 import { toast } from 'sonner';
 import { useAppSelector } from './useRedux';
 import api from '../config/api';
+import {
+  showBrowserNotification,
+  startIncomingRingtone,
+  startOutgoingRingtone,
+} from '../lib/notifications';
 
 export interface CallUser {
   isReceivingCall: boolean;
@@ -65,8 +70,6 @@ export const useVideoCall = (socket: Socket | null) => {
   const [callDuration, setCallDuration] = useState(0);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
 
-  const ringtoneAudio = useRef<HTMLAudioElement | null>(null);
-  const incomingCallAudio = useRef<HTMLAudioElement | null>(null);
   const connectionRef = useRef<RTCPeerConnection | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const remoteStreamRef = useRef<MediaStream | null>(null);
@@ -75,44 +78,20 @@ export const useVideoCall = (socket: Socket | null) => {
 
   const { user } = useAppSelector((state) => state.auth);
 
-  // Initialize ringtone audio once
+  // Outgoing dial ringback tone (Web Audio API — zero missing mp3 files)
   useEffect(() => {
-    const outgoing = new Audio('/sounds/ringtone.mp3');
-    outgoing.loop = true;
-    ringtoneAudio.current = outgoing;
-
-    const incoming = new Audio('/sounds/call_incoming.mp3');
-    incoming.loop = true;
-    incomingCallAudio.current = incoming;
-
-    return () => {
-      outgoing.pause();
-      incoming.pause();
-    };
-  }, []);
-
-  // Outgoing ringtone
-  useEffect(() => {
-    const audio = ringtoneAudio.current;
-    if (!audio) return;
-    if (isCalling && !callAccepted) {
-      audio.play().catch(() => undefined);
-    } else {
-      audio.pause();
-      audio.currentTime = 0;
-    }
+    if (!isCalling || callAccepted) return;
+    return startOutgoingRingtone();
   }, [isCalling, callAccepted]);
 
-  // Incoming ringtone
+  // Incoming call melodic ringtone + vibration + background notification
   useEffect(() => {
-    const audio = incomingCallAudio.current;
-    if (!audio) return;
-    if (callUser?.isReceivingCall && !callAccepted) {
-      audio.play().catch(() => undefined);
-    } else {
-      audio.pause();
-      audio.currentTime = 0;
-    }
+    if (!callUser?.isReceivingCall || callAccepted) return;
+    showBrowserNotification(
+      `Incoming ${callUser.callType === 'video' ? 'Video' : 'Audio'} Call`,
+      `${callUser.name} is calling you on Oikko.me`
+    );
+    return startIncomingRingtone();
   }, [callUser, callAccepted]);
 
   // Active call duration timer

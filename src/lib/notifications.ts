@@ -88,3 +88,118 @@ export function showBrowserNotification(title: string, body: string, icon?: stri
     // Ignore unsupported environments
   }
 }
+
+function getOrCreateAudioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  const AudioContextClass =
+    window.AudioContext ||
+    (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+  if (!AudioContextClass) return null;
+  if (!audioCtx) {
+    audioCtx = new AudioContextClass();
+  }
+  if (audioCtx.state === 'suspended') {
+    audioCtx.resume().catch(() => undefined);
+  }
+  return audioCtx;
+}
+
+/**
+ * Play a repeating modern melodic ringtone for incoming calls + mobile vibration.
+ * Returns a stop() cleanup function.
+ */
+export function startIncomingRingtone(): () => void {
+  if (!isSoundEnabled()) return () => undefined;
+
+  const playBurst = () => {
+    try {
+      const ctx = getOrCreateAudioContext();
+      if (!ctx) return;
+
+      const notes = [659.25, 783.99, 987.77, 783.99]; // E5 - G5 - B5 - G5
+      const now = ctx.currentTime;
+
+      notes.forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        const start = now + idx * 0.14;
+
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, start);
+
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.exponentialRampToValueAtTime(0.18, start + 0.02);
+        gain.gain.exponentialRampToValueAtTime(0.0001, start + 0.22);
+
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(start);
+        osc.stop(start + 0.24);
+      });
+
+      if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+        navigator.vibrate([250, 150, 250]);
+      }
+    } catch {
+      // Ignore autoplay blocks
+    }
+  };
+
+  playBurst();
+  const intervalId = window.setInterval(playBurst, 2000);
+
+  return () => {
+    window.clearInterval(intervalId);
+    if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
+      navigator.vibrate(0);
+    }
+  };
+}
+
+/**
+ * Play a soft outgoing dial ringback tone ("tuuu... tuuu...") while calling.
+ * Returns a stop() cleanup function.
+ */
+export function startOutgoingRingtone(): () => void {
+  if (!isSoundEnabled()) return () => undefined;
+
+  const playPulse = () => {
+    try {
+      const ctx = getOrCreateAudioContext();
+      if (!ctx) return;
+
+      const now = ctx.currentTime;
+      const osc1 = ctx.createOscillator();
+      const osc2 = ctx.createOscillator();
+      const gain = ctx.createGain();
+
+      osc1.type = 'sine';
+      osc2.type = 'sine';
+      osc1.frequency.setValueAtTime(440, now);
+      osc2.frequency.setValueAtTime(480, now);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.07, now + 0.04);
+      gain.gain.setValueAtTime(0.07, now + 0.85);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 1.0);
+
+      osc1.connect(gain);
+      osc2.connect(gain);
+      gain.connect(ctx.destination);
+
+      osc1.start(now);
+      osc2.start(now);
+      osc1.stop(now + 1.05);
+      osc2.stop(now + 1.05);
+    } catch {
+      // Ignore autoplay blocks
+    }
+  };
+
+  playPulse();
+  const intervalId = window.setInterval(playPulse, 3000);
+
+  return () => {
+    window.clearInterval(intervalId);
+  };
+}
