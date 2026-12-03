@@ -7,6 +7,7 @@ import {
   Check,
   CheckCheck,
   Clock,
+  Copy,
   FileText,
   Info,
   KeyRound,
@@ -171,6 +172,7 @@ export default function Chat() {
   const [replyingTo, setReplyingTo] = useState<IMessage | null>(null);
   const [editingMessage, setEditingMessage] = useState<IMessage | null>(null);
   const [reactionMenuMsgId, setReactionMenuMsgId] = useState<string | null>(null);
+  const [actionSheetMsg, setActionSheetMsg] = useState<IMessage | null>(null);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [isUploading, setIsUploading] = useState(false);
@@ -190,6 +192,7 @@ export default function Chat() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement>(null);
   const typingTimerRef = useRef<number | null>(null);
+  const longPressTimerRef = useRef<number | null>(null);
 
   const socket = useSocket();
   const videoCall = useVideoCall(socket);
@@ -1824,8 +1827,36 @@ export default function Chat() {
                             </div>
                           )}
 
-                          {/* Message Bubble */}
+                          {/* Message Bubble (tap or long-press on mobile opens Action Sheet) */}
                           <div
+                            onClick={(e) => {
+                              if (msg.isDeletedForEveryone) return;
+                              const target = e.target as HTMLElement;
+                              if (target.closest('a, button, img, video, audio')) return;
+                              // On mobile / touch screens, tapping the bubble opens the action sheet
+                              if (window.matchMedia('(max-width: 767px)').matches) {
+                                setActionSheetMsg(msg);
+                              }
+                            }}
+                            onTouchStart={() => {
+                              if (msg.isDeletedForEveryone) return;
+                              if (longPressTimerRef.current) window.clearTimeout(longPressTimerRef.current);
+                              longPressTimerRef.current = window.setTimeout(() => {
+                                setActionSheetMsg(msg);
+                              }, 420);
+                            }}
+                            onTouchEnd={() => {
+                              if (longPressTimerRef.current) {
+                                window.clearTimeout(longPressTimerRef.current);
+                                longPressTimerRef.current = null;
+                              }
+                            }}
+                            onTouchMove={() => {
+                              if (longPressTimerRef.current) {
+                                window.clearTimeout(longPressTimerRef.current);
+                                longPressTimerRef.current = null;
+                              }
+                            }}
                             className={`rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
                               msg.isDeletedForEveryone
                                 ? `italic border ${borderCol} ${mutedText}`
@@ -2202,6 +2233,106 @@ export default function Chat() {
       />
 
       <MediaLightbox media={lightboxMedia} onClose={() => setLightboxMedia(null)} />
+
+      {/* Mobile / Touch Message Action Sheet (React, Reply, Copy, Edit, Delete) */}
+      <AnimatePresence>
+        {actionSheetMsg && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setActionSheetMsg(null)}
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs p-3"
+          >
+            <motion.div
+              initial={{ y: 40, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: 40, opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              onClick={(e) => e.stopPropagation()}
+              className={`w-full max-w-md overflow-hidden rounded-2xl border shadow-2xl ${bgSurface} ${borderCol}`}
+            >
+              {/* Quick Reactions Row */}
+              <div className={`flex items-center justify-around border-b px-4 py-3 ${borderCol}`}>
+                {QUICK_REACTIONS.map((emoji) => (
+                  <button
+                    key={emoji}
+                    type="button"
+                    onClick={() => {
+                      handleReact(actionSheetMsg._id, emoji);
+                      setActionSheetMsg(null);
+                    }}
+                    className="flex h-10 w-10 items-center justify-center rounded-full text-xl transition active:scale-125 hover:bg-zinc-800/60"
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+
+              {/* Action Buttons */}
+              <div className="p-2 space-y-0.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReplyingTo(actionSheetMsg);
+                    setActionSheetMsg(null);
+                  }}
+                  className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium ${hoverItem}`}
+                >
+                  <Reply className="h-4 w-4 text-emerald-400" />
+                  <span>Reply</span>
+                </button>
+
+                {getMessageDisplayText(actionSheetMsg) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard
+                        ?.writeText(getMessageDisplayText(actionSheetMsg))
+                        .then(() => toast.success('Copied to clipboard'))
+                        .catch(() => undefined);
+                      setActionSheetMsg(null);
+                    }}
+                    className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium ${hoverItem}`}
+                  >
+                    <Copy className="h-4 w-4 text-zinc-400" />
+                    <span>Copy text</span>
+                  </button>
+                )}
+
+                {actionSheetMsg.senderId === user?._id && actionSheetMsg.messageType === 'TEXT' && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingMessage(actionSheetMsg);
+                      setMessageInput(getMessageDisplayText(actionSheetMsg));
+                      setActionSheetMsg(null);
+                    }}
+                    className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium ${hoverItem}`}
+                  >
+                    <Pencil className="h-4 w-4 text-sky-400" />
+                    <span>Edit message</span>
+                  </button>
+                )}
+
+                {actionSheetMsg.senderId === user?._id && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleUnsend(actionSheetMsg._id);
+                      setActionSheetMsg(null);
+                    }}
+                    className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-red-400 hover:bg-red-500/10"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    <span>Delete for everyone</span>
+                  </button>
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <VideoCall
         stream={videoCall.stream}
