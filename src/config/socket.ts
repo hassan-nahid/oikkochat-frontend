@@ -3,6 +3,18 @@ import { io, Socket } from 'socket.io-client';
 const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || 'http://localhost:5000';
 
 let socket: Socket | null = null;
+const socketSubscribers = new Set<(s: Socket | null) => void>();
+
+function notifySubscribers() {
+  socketSubscribers.forEach((cb) => cb(socket));
+}
+
+export const subscribeSocket = (cb: (s: Socket | null) => void) => {
+  socketSubscribers.add(cb);
+  return () => {
+    socketSubscribers.delete(cb);
+  };
+};
 
 export const initializeSocket = (token: string): Socket => {
   if (!socket) {
@@ -11,7 +23,13 @@ export const initializeSocket = (token: string): Socket => {
         token,
       },
       autoConnect: false,
+      reconnection: true,
+      reconnectionAttempts: Infinity,
+      reconnectionDelay: 1000,
     });
+    notifySubscribers();
+  } else {
+    socket.auth = { token };
   }
   return socket;
 };
@@ -24,7 +42,8 @@ export const disconnectSocket = () => {
   if (socket) {
     socket.disconnect();
     socket = null;
+    notifySubscribers();
   }
 };
 
-export default { initializeSocket, getSocket, disconnectSocket };
+export default { initializeSocket, getSocket, disconnectSocket, subscribeSocket };

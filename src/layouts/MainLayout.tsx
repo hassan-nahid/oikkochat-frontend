@@ -1,18 +1,22 @@
-import { Outlet } from "react-router"
+import { Outlet, useLocation } from "react-router";
 import Navbar from "../components/Navbar";
-// import Footer from "../components/Footer";
+import Footer from "../components/Footer";
 import App from "../App";
 
 const MainLayout = () => {
+  const location = useLocation();
+  const isChatRoute = location.pathname.startsWith("/chat");
+
   return (
-    <>
-        <App />
-        <Navbar />
-        <main className="flex-1">
-          <Outlet/>
-        </main>
-        {/* <Footer /> */}
-    </>
-  )
-}
-export default MainLayout
+    <div className="flex min-h-screen flex-col bg-[#0B0E14]">
+      <App />
+      {!isChatRoute && <Navbar />}
+      <main className="flex-1">
+        <Outlet />
+      </main>
+      {!isChatRoute && <Footer />}
+    </div>
+  );
+};
+
+export default MainLayout;

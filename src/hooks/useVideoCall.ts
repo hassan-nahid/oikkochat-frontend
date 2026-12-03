@@ -1,298 +1,497 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
-import { Socket } from 'socket.io-client';
+import type { Socket } from 'socket.io-client';
+import { toast } from 'sonner';
 import { useAppSelector } from './useRedux';
+import api from '../config/api';
 
 export interface CallUser {
-    isReceivingCall: boolean;
-    from: string;
-    name: string;
-    signal: any;
-    callType: 'video' | 'audio';
+  isReceivingCall: boolean;
+  from: string;
+  name: string;
+  picture?: string;
+  signal: RTCSessionDescriptionInit;
+  callType: 'video' | 'audio';
+}
+
+const FALLBACK_ICE_SERVERS: RTCIceServer[] = [
+  { urls: 'stun:stun.l.google.com:19302' },
+  { urls: 'stun:stun1.l.google.com:19302' },
+  { urls: 'stun:stun.cloudflare.com:3478' },
+  {
+    urls: 'turn:openrelay.metered.ca:80',
+    username: 'openrelayproject',
+    credential: 'openrelayproject',
+  },
+  {
+    urls: 'turn:openrelay.metered.ca:443?transport=tcp',
+    username: 'openrelayproject',
+    credential: 'openrelayproject',
+  },
+];
+
+let cachedIceServers: { servers: RTCIceServer[]; expiresAt: number } | null = null;
+
+async function fetchRtcConfig(): Promise<RTCConfiguration> {
+  if (cachedIceServers && cachedIceServers.expiresAt > Date.now()) {
+    return { iceServers: cachedIceServers.servers, iceCandidatePoolSize: 10 };
+  }
+
+  try {
+    const res = await api.get('/auth/ice-servers');
+    const servers = res.data?.data?.iceServers as RTCIceServer[] | undefined;
+    if (servers && servers.length > 0) {
+      cachedIceServers = {
+        servers,
+        expiresAt: Date.now() + 60 * 60 * 1000, // Cache for 1 hour
+      };
+      return { iceServers: servers, iceCandidatePoolSize: 10 };
+    }
+  } catch {
+    // Fallback gracefully
+  }
+
+  return { iceServers: FALLBACK_ICE_SERVERS, iceCandidatePoolSize: 10 };
 }
 
 export const useVideoCall = (socket: Socket | null) => {
-    const [stream, setStream] = useState<MediaStream | null>(null);
-    const [userVideo, setUserVideo] = useState<MediaStream | null>(null);
-    const [callAccepted, setCallAccepted] = useState(false);
-    const [callEnded, setCallEnded] = useState(false);
-    const [callUser, setCallUser] = useState<CallUser | null>(null);
-    const [isCalling, setIsCalling] = useState(false);
-    const [callType, setCallType] = useState<'video' | 'audio'>('video');
+  const [stream, setStream] = useState<MediaStream | null>(null);
+  const [userVideo, setUserVideo] = useState<MediaStream | null>(null);
+  const [callAccepted, setCallAccepted] = useState(false);
+  const [callEnded, setCallEnded] = useState(false);
+  const [callUser, setCallUser] = useState<CallUser | null>(null);
+  const [calleeName, setCalleeName] = useState<string>('');
+  const [isCalling, setIsCalling] = useState(false);
+  const [callType, setCallType] = useState<'video' | 'audio'>('video');
+  const [callDuration, setCallDuration] = useState(0);
+  const [isScreenSharing, setIsScreenSharing] = useState(false);
 
-    const ringtoneAudio = useRef<HTMLAudioElement | null>(null);
-    const incomingCallAudio = useRef<HTMLAudioElement | null>(null);
+  const ringtoneAudio = useRef<HTMLAudioElement | null>(null);
+  const incomingCallAudio = useRef<HTMLAudioElement | null>(null);
+  const connectionRef = useRef<RTCPeerConnection | null>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const remoteStreamRef = useRef<MediaStream | null>(null);
+  const activePeerIdRef = useRef<string | null>(null);
+  const pendingIceCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
 
-    const myVideo = useRef<HTMLVideoElement>(null);
-    const remoteVideo = useRef<HTMLVideoElement>(null);
-    const connectionRef = useRef<RTCPeerConnection | null>(null);
-    const { user } = useAppSelector((state) => state.auth);
+  const { user } = useAppSelector((state) => state.auth);
 
-    // ICE servers configuration with TURN for cross-network connectivity
-    const rtcConfig = {
-        iceServers: [
-            // STUN servers for NAT traversal
-            { urls: 'stun:stun.l.google.com:19302' },
-            { urls: 'stun:global.stun.twilio.com:3478' },
-            // Free TURN servers for relaying when direct connection fails
-            {
-                urls: 'turn:openrelay.metered.ca:80',
-                username: 'openrelayproject',
-                credential: 'openrelayproject',
-            },
-            {
-                urls: 'turn:openrelay.metered.ca:443',
-                username: 'openrelayproject',
-                credential: 'openrelayproject',
-            },
-            {
-                urls: 'turn:openrelay.metered.ca:443?transport=tcp',
-                username: 'openrelayproject',
-                credential: 'openrelayproject',
-            },
-        ],
-        iceCandidatePoolSize: 10,
+  // Initialize ringtone audio once
+  useEffect(() => {
+    const outgoing = new Audio('/sounds/ringtone.mp3');
+    outgoing.loop = true;
+    ringtoneAudio.current = outgoing;
+
+    const incoming = new Audio('/sounds/call_incoming.mp3');
+    incoming.loop = true;
+    incomingCallAudio.current = incoming;
+
+    return () => {
+      outgoing.pause();
+      incoming.pause();
+    };
+  }, []);
+
+  // Outgoing ringtone
+  useEffect(() => {
+    const audio = ringtoneAudio.current;
+    if (!audio) return;
+    if (isCalling && !callAccepted) {
+      audio.play().catch(() => undefined);
+    } else {
+      audio.pause();
+      audio.currentTime = 0;
+    }
+  }, [isCalling, callAccepted]);
+
+  // Incoming ringtone
+  useEffect(() => {
+    const audio = incomingCallAudio.current;
+    if (!audio) return;
+    if (callUser?.isReceivingCall && !callAccepted) {
+      audio.play().catch(() => undefined);
+    } else {
+      audio.pause();
+      audio.currentTime = 0;
+    }
+  }, [callUser, callAccepted]);
+
+  // Active call duration timer
+  useEffect(() => {
+    if (!callAccepted || callEnded) return;
+    const interval = window.setInterval(() => {
+      setCallDuration((prev) => prev + 1);
+    }, 1000);
+    return () => window.clearInterval(interval);
+  }, [callAccepted, callEnded]);
+
+  const resetCallState = useCallback(() => {
+    if (connectionRef.current) {
+      connectionRef.current.ontrack = null;
+      connectionRef.current.onicecandidate = null;
+      connectionRef.current.close();
+      connectionRef.current = null;
+    }
+    if (streamRef.current) {
+      streamRef.current.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    }
+    remoteStreamRef.current = null;
+    pendingIceCandidatesRef.current = [];
+    activePeerIdRef.current = null;
+
+    setStream(null);
+    setUserVideo(null);
+    setCallAccepted(false);
+    setCallEnded(true);
+    setIsCalling(false);
+    setCallUser(null);
+    setCalleeName('');
+    setCallDuration(0);
+    setIsScreenSharing(false);
+  }, []);
+
+  const leaveCall = useCallback(
+    (emitEndEvent = true) => {
+      const targetId = activePeerIdRef.current || callUser?.from;
+      if (emitEndEvent && socket && targetId) {
+        socket.emit('end-call', { to: targetId });
+      }
+      resetCallState();
+    },
+    [callUser, resetCallState, socket]
+  );
+
+  const rejectCall = useCallback(() => {
+    if (socket && callUser?.from) {
+      socket.emit('reject-call', { to: callUser.from, reason: 'Call declined' });
+    }
+    resetCallState();
+  }, [callUser, resetCallState, socket]);
+
+  const setupMediaStream = useCallback(async (isVideo = true) => {
+    const audioConstraints: MediaTrackConstraints = {
+      echoCancellation: true,
+      noiseSuppression: true,
+      autoGainControl: true,
+      sampleRate: 48000,
+      channelCount: 1,
     };
 
-    // Initialize audio
-    useEffect(() => {
-        ringtoneAudio.current = new Audio('/sounds/ringtone.mp3');
-        ringtoneAudio.current.loop = true;
-        incomingCallAudio.current = new Audio('/sounds/call_incoming.mp3');
-        incomingCallAudio.current.loop = true;
-    }, []);
-
-    // Handle sounds
-    useEffect(() => {
-        if (isCalling && !callAccepted) {
-            ringtoneAudio.current?.play().catch(e => console.log('Audio play failed', e));
-        } else {
-            ringtoneAudio.current?.pause();
-            if (ringtoneAudio.current) ringtoneAudio.current.currentTime = 0;
+    try {
+      const mediaStream = await navigator.mediaDevices.getUserMedia({
+        video: isVideo ? { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } : false,
+        audio: audioConstraints,
+      });
+      mediaStream.getAudioTracks().forEach((track) => {
+        if ('contentHint' in track) {
+          track.contentHint = 'speech';
         }
-    }, [isCalling, callAccepted]);
-
-    useEffect(() => {
-        if (callUser?.isReceivingCall && !callAccepted) {
-            incomingCallAudio.current?.play().catch(e => console.log('Audio play failed', e));
-        } else {
-            incomingCallAudio.current?.pause();
-            if (incomingCallAudio.current) incomingCallAudio.current.currentTime = 0;
-        }
-    }, [callUser, callAccepted]);
-
-    useEffect(() => {
-        if (!socket) return;
-
-        socket.on('call-user', (data: { from: string; name: string; signal: any; callType: 'video' | 'audio' }) => {
-            console.log('📞 Incoming call from:', data.name);
-            setCallUser({
-                isReceivingCall: true,
-                from: data.from,
-                name: data.name,
-                signal: data.signal,
-                callType: data.callType || 'video'
-            });
-            setCallType(data.callType || 'video');
-        });
-
-        socket.on('end-call', () => {
-            leaveCall(false);
-        });
-
-        return () => {
-            socket.off('call-user');
-            socket.off('end-call');
-        };
-    }, [socket]);
-
-    const setupMediaStream = useCallback(async (isVideo: boolean = true) => {
+      });
+      streamRef.current = mediaStream;
+      setStream(mediaStream);
+      return mediaStream;
+    } catch {
+      // If camera failed on a video call, fallback to audio-only so call still works
+      if (isVideo) {
         try {
-            const constraints = {
-                video: isVideo,
-                audio: true
-            };
-            const currentStream = await navigator.mediaDevices.getUserMedia(constraints);
-            setStream(currentStream);
-            if (myVideo.current) {
-                myVideo.current.srcObject = currentStream;
+          const audioOnly = await navigator.mediaDevices.getUserMedia({
+            video: false,
+            audio: audioConstraints,
+          });
+          audioOnly.getAudioTracks().forEach((track) => {
+            if ('contentHint' in track) {
+              track.contentHint = 'speech';
             }
-            return currentStream;
-        } catch (err) {
-            console.error('Error accessing media devices:', err);
-            return null;
+          });
+          toast.info('Camera unavailable — continuing with audio only');
+          streamRef.current = audioOnly;
+          setStream(audioOnly);
+          return audioOnly;
+        } catch {
+          // Fall through
         }
-    }, []);
+      }
+      toast.error('Microphone or camera permission denied');
+      return null;
+    }
+  }, []);
 
-    // Attach stream to video element when it becomes available or ref changes
-    useEffect(() => {
-        if (stream && myVideo.current) {
-            myVideo.current.srcObject = stream;
+  const attachPeerHandlers = useCallback(
+    (peer: RTCPeerConnection, targetUserId: string) => {
+      remoteStreamRef.current = new MediaStream();
+
+      peer.ontrack = (event) => {
+        const incomingStream = event.streams?.[0];
+        if (incomingStream) {
+          incomingStream.getTracks().forEach((track) => {
+            if (remoteStreamRef.current && !remoteStreamRef.current.getTrackById(track.id)) {
+              remoteStreamRef.current.addTrack(track);
+            }
+          });
+        } else if (event.track && remoteStreamRef.current) {
+          if (!remoteStreamRef.current.getTrackById(event.track.id)) {
+            remoteStreamRef.current.addTrack(event.track);
+          }
         }
-    }, [stream, myVideo.current]);
 
-    useEffect(() => {
-        if (userVideo && remoteVideo.current) {
-            remoteVideo.current.srcObject = userVideo;
+        if (remoteStreamRef.current) {
+          setUserVideo(new MediaStream(remoteStreamRef.current.getTracks()));
         }
-    }, [userVideo, remoteVideo.current]);
+      };
 
-    const callPeer = async (idToCall: string, isVideo: boolean = true) => {
-        setIsCalling(true);
-        setCallEnded(false);
-        setCallType(isVideo ? 'video' : 'audio');
+      peer.onicecandidate = (event) => {
+        if (event.candidate && socket) {
+          socket.emit('ice-candidate', {
+            to: targetUserId,
+            candidate: event.candidate.toJSON(),
+          });
+        }
+      };
 
-        const currentStream = stream || await setupMediaStream(isVideo);
-        if (!currentStream) return;
+      peer.oniceconnectionstatechange = () => {
+        if (peer.iceConnectionState === 'failed') {
+          peer.restartIce();
+        }
+      };
+    },
+    [socket]
+  );
 
-        const peer = new RTCPeerConnection(rtcConfig);
-        connectionRef.current = peer;
+  // Socket signaling listeners
+  useEffect(() => {
+    if (!socket) return;
 
-        // Add local tracks to peer connection
-        currentStream.getTracks().forEach(track => {
-            peer.addTrack(track, currentStream);
+    const handleIncomingCall = (data: {
+      from: string;
+      name: string;
+      picture?: string;
+      signal: RTCSessionDescriptionInit;
+      callType: 'video' | 'audio';
+    }) => {
+      setCallEnded(false);
+      setCallUser({
+        isReceivingCall: true,
+        from: data.from,
+        name: data.name,
+        picture: data.picture,
+        signal: data.signal,
+        callType: data.callType || 'video',
+      });
+      setCallType(data.callType || 'video');
+    };
+
+    const handleCallAccepted = async (signal: RTCSessionDescriptionInit) => {
+      setCallAccepted(true);
+      setIsCalling(false);
+      setCallDuration(0);
+
+      const peer = connectionRef.current;
+      if (peer) {
+        try {
+          await peer.setRemoteDescription(new RTCSessionDescription(signal));
+          for (const candidate of pendingIceCandidatesRef.current) {
+            await peer.addIceCandidate(new RTCIceCandidate(candidate));
+          }
+          pendingIceCandidatesRef.current = [];
+        } catch {
+          // Ignore duplicate remote description errors
+        }
+      }
+    };
+
+    const handleIceCandidate = async (data: { candidate: RTCIceCandidateInit }) => {
+      if (!data?.candidate) return;
+      const peer = connectionRef.current;
+      if (peer && peer.remoteDescription) {
+        try {
+          await peer.addIceCandidate(new RTCIceCandidate(data.candidate));
+        } catch {
+          // Ignore stale candidate
+        }
+      } else {
+        pendingIceCandidatesRef.current.push(data.candidate);
+      }
+    };
+
+    const handleEndCall = () => {
+      resetCallState();
+    };
+
+    const handleCallRejected = (data: { reason?: string }) => {
+      toast.info(data?.reason || 'Call declined');
+      resetCallState();
+    };
+
+    const handleCallUnavailable = (data: { reason?: string }) => {
+      toast.error(data?.reason || 'User is offline');
+      resetCallState();
+    };
+
+    socket.on('call-user', handleIncomingCall);
+    socket.on('call-accepted', handleCallAccepted);
+    socket.on('ice-candidate', handleIceCandidate);
+    socket.on('end-call', handleEndCall);
+    socket.on('call-rejected', handleCallRejected);
+    socket.on('call-unavailable', handleCallUnavailable);
+
+    return () => {
+      socket.off('call-user', handleIncomingCall);
+      socket.off('call-accepted', handleCallAccepted);
+      socket.off('ice-candidate', handleIceCandidate);
+      socket.off('end-call', handleEndCall);
+      socket.off('call-rejected', handleCallRejected);
+      socket.off('call-unavailable', handleCallUnavailable);
+    };
+  }, [resetCallState, socket]);
+
+  const callPeer = useCallback(
+    async (idToCall: string, isVideo = true, peerDisplayName = '') => {
+      if (!socket || !socket.connected) {
+        toast.error('Connection not ready. Please try again.');
+        return;
+      }
+      if (!user) return;
+
+      setIsCalling(true);
+      setCallEnded(false);
+      setCallType(isVideo ? 'video' : 'audio');
+      setCalleeName(peerDisplayName);
+      activePeerIdRef.current = idToCall;
+
+      const [currentStream, rtcConfig] = await Promise.all([
+        streamRef.current ? Promise.resolve(streamRef.current) : setupMediaStream(isVideo),
+        fetchRtcConfig(),
+      ]);
+      if (!currentStream) {
+        resetCallState();
+        return;
+      }
+
+      const peer = new RTCPeerConnection(rtcConfig);
+      connectionRef.current = peer;
+
+      currentStream.getTracks().forEach((track) => {
+        peer.addTrack(track, currentStream);
+      });
+
+      attachPeerHandlers(peer, idToCall);
+
+      try {
+        const offer = await peer.createOffer({
+          offerToReceiveAudio: true,
+          offerToReceiveVideo: isVideo,
         });
-
-        // Handle incoming remote stream
-        peer.ontrack = (event) => {
-            setUserVideo(event.streams[0]);
-            if (remoteVideo.current) {
-                remoteVideo.current.srcObject = event.streams[0];
-            }
-        };
-
-        // Handle ICE candidates
-        peer.onicecandidate = (event) => {
-            if (event.candidate) {
-                socket?.emit('ice-candidate', {
-                    to: idToCall,
-                    candidate: event.candidate
-                });
-            }
-        };
-
-        // Create offer
-        const offer = await peer.createOffer();
         await peer.setLocalDescription(offer);
 
-        socket?.emit('call-user', {
-            userToCall: idToCall,
-            signalData: offer,
-            from: user?._id,
-            name: user?.name,
-            callType: isVideo ? 'video' : 'audio'
+        socket.emit('call-user', {
+          userToCall: idToCall,
+          signalData: offer,
+          from: user._id,
+          name: user.name,
+          picture: user.picture,
+          callType: isVideo ? 'video' : 'audio',
         });
-        console.log('📞 Call offer sent to:', idToCall);
+      } catch {
+        toast.error('Failed to initiate call');
+        resetCallState();
+      }
+    },
+    [attachPeerHandlers, resetCallState, setupMediaStream, socket, user]
+  );
 
-        socket?.on('call-accepted', async (signal) => {
-            console.log('✅ Call accepted by peer');
-            setCallAccepted(true);
-            await peer.setRemoteDescription(new RTCSessionDescription(signal));
-        });
+  const answerCall = useCallback(async () => {
+    if (!socket || !callUser) return;
+    setCallAccepted(true);
+    setCallEnded(false);
+    setCallDuration(0);
+    activePeerIdRef.current = callUser.from;
 
-        socket?.on('ice-candidate', async (data) => {
-            try {
-                await peer.addIceCandidate(new RTCIceCandidate(data.candidate));
-            } catch (e) {
-                console.error('Error adding received ice candidate', e);
-            }
-        });
-    };
+    const isVideo = callUser.callType === 'video';
+    const [currentStream, rtcConfig] = await Promise.all([
+      streamRef.current ? Promise.resolve(streamRef.current) : setupMediaStream(isVideo),
+      fetchRtcConfig(),
+    ]);
+    if (!currentStream) {
+      resetCallState();
+      return;
+    }
 
-    const answerCall = async () => {
-        setCallAccepted(true);
+    const peer = new RTCPeerConnection(rtcConfig);
+    connectionRef.current = peer;
 
-        const isVideo = callUser?.callType === 'video';
-        const currentStream = stream || await setupMediaStream(isVideo);
-        if (!currentStream) return;
+    currentStream.getTracks().forEach((track) => {
+      peer.addTrack(track, currentStream);
+    });
 
-        const peer = new RTCPeerConnection(rtcConfig);
-        connectionRef.current = peer;
+    attachPeerHandlers(peer, callUser.from);
 
-        // Add local tracks
-        currentStream.getTracks().forEach(track => {
-            peer.addTrack(track, currentStream);
-        });
+    try {
+      await peer.setRemoteDescription(new RTCSessionDescription(callUser.signal));
+      for (const candidate of pendingIceCandidatesRef.current) {
+        await peer.addIceCandidate(new RTCIceCandidate(candidate));
+      }
+      pendingIceCandidatesRef.current = [];
 
-        // Handle incoming remote stream
-        peer.ontrack = (event) => {
-            setUserVideo(event.streams[0]);
-            if (remoteVideo.current) {
-                remoteVideo.current.srcObject = event.streams[0];
-            }
+      const answer = await peer.createAnswer();
+      await peer.setLocalDescription(answer);
+
+      socket.emit('answer-call', {
+        signal: answer,
+        to: callUser.from,
+      });
+    } catch {
+      toast.error('Failed to answer call');
+      resetCallState();
+    }
+  }, [attachPeerHandlers, callUser, resetCallState, setupMediaStream, socket]);
+
+  const toggleScreenShare = useCallback(async () => {
+    const peer = connectionRef.current;
+    const localStream = streamRef.current;
+    if (!peer || !localStream) return;
+
+    if (isScreenSharing) {
+      const camStream = await navigator.mediaDevices.getUserMedia({ video: true });
+      const camTrack = camStream.getVideoTracks()[0];
+      const sender = peer.getSenders().find((s) => s.track?.kind === 'video');
+      if (sender && camTrack) {
+        await sender.replaceTrack(camTrack);
+      }
+      setIsScreenSharing(false);
+      return;
+    }
+
+    try {
+      const displayStream = await navigator.mediaDevices.getDisplayMedia({ video: true });
+      const screenTrack = displayStream.getVideoTracks()[0];
+      const sender = peer.getSenders().find((s) => s.track?.kind === 'video');
+      if (sender && screenTrack) {
+        await sender.replaceTrack(screenTrack);
+        screenTrack.onended = () => {
+          setIsScreenSharing(false);
         };
+        setIsScreenSharing(true);
+      }
+    } catch {
+      // User cancelled screen share prompt
+    }
+  }, [isScreenSharing]);
 
-        // Handle ICE candidates
-        peer.onicecandidate = (event) => {
-            if (event.candidate && callUser) {
-                socket?.emit('ice-candidate', {
-                    to: callUser.from,
-                    candidate: event.candidate
-                });
-            }
-        };
-
-        // Set remote description (offer)
-        if (callUser?.signal) {
-            await peer.setRemoteDescription(new RTCSessionDescription(callUser.signal));
-        }
-
-        // Create answer
-        const answer = await peer.createAnswer();
-        await peer.setLocalDescription(answer);
-
-        if (callUser) {
-            socket?.emit('answer-call', {
-                signal: answer,
-                to: callUser.from
-            });
-            console.log('✅ Answer sent to:', callUser.from);
-        }
-
-        socket?.on('ice-candidate', async (data) => {
-            try {
-                await peer.addIceCandidate(new RTCIceCandidate(data.candidate));
-            } catch (e) {
-                console.error('Error adding received ice candidate', e);
-            }
-        });
-    };
-
-    const leaveCall = (emitEvent: boolean = true) => {
-        setCallEnded(true);
-        setCallAccepted(false);
-        setIsCalling(false);
-        setCallUser(null);
-        setUserVideo(null);
-
-        if (connectionRef.current) {
-            connectionRef.current.close();
-            connectionRef.current = null;
-        }
-
-        if (stream) {
-            stream.getTracks().forEach(track => track.stop());
-            setStream(null);
-        }
-
-        // Notify other user
-        if (emitEvent && callAccepted && callUser) {
-            socket?.emit('end-call', { to: callUser.from });
-        }
-    };
-
-    return {
-        callAccepted,
-        myVideo,
-        userVideo,
-        remoteVideo,
-        stream,
-        callEnded,
-        isCalling,
-        callUser,
-        callPeer,
-        answerCall,
-        leaveCall,
-        setupMediaStream,
-        callType
-    };
+  return {
+    stream,
+    userVideo,
+    callAccepted,
+    callEnded,
+    callUser,
+    calleeName,
+    isCalling,
+    callType,
+    callDuration,
+    isScreenSharing,
+    callPeer,
+    answerCall,
+    rejectCall,
+    leaveCall,
+    toggleScreenShare,
+  };
 };

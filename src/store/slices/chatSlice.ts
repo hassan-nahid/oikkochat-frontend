@@ -2,25 +2,44 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import type { PayloadAction } from '@reduxjs/toolkit';
 import api from '../../config/api';
-import type { ChatState, IMessage } from '../../types';
+import type { ChatState, IConversation, IMessage } from '../../types';
 
 const initialState: ChatState = {
   conversations: [],
   messages: {},
   activeConversation: null,
+  activeConversationType: 'direct',
   onlineUsers: [],
   typingUsers: {},
   loading: false,
   error: null,
 };
 
+function normalizeMessage(message: any): IMessage {
+  const senderId =
+    typeof message.sender === 'object' && message.sender?._id
+      ? message.sender._id
+      : message.senderId || message.sender || '';
+  const receiverId =
+    typeof message.receiver === 'object' && message.receiver?._id
+      ? message.receiver._id
+      : message.receiverId || message.receiver;
+
+  return {
+    ...message,
+    senderId,
+    receiverId,
+    status: message.status ? String(message.status).toUpperCase() : 'SENT',
+  };
+}
+
 // Async thunks
 export const fetchConversations = createAsyncThunk(
   'chat/fetchConversations',
   async (_, { rejectWithValue }) => {
     try {
-      const response = await api.get('/message/conversations');
-      return response.data.data;
+      const response = await api.get('/conversation');
+      return response.data.data as IConversation[];
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
       return rejectWithValue(err.response?.data?.message || 'Failed to fetch conversations');
@@ -30,10 +49,26 @@ export const fetchConversations = createAsyncThunk(
 
 export const fetchMessages = createAsyncThunk(
   'chat/fetchMessages',
-  async (otherUserId: string, { rejectWithValue }) => {
+  async (
+    arg: string | { key: string; conversationId?: string; otherUserId?: string; page?: number },
+    { rejectWithValue }
+  ) => {
     try {
-      const response = await api.get(`/message/${otherUserId}`);
-      return { otherUserId, messages: response.data.data };
+      const isObj = typeof arg === 'object';
+      const key = isObj ? arg.key : arg;
+      const page = isObj && arg.page ? arg.page : 1;
+      const baseUrl =
+        isObj && arg.conversationId
+          ? `/message/conversation/${arg.conversationId}`
+          : `/message/${isObj ? arg.otherUserId || key : key}`;
+
+      const response = await api.get(`${baseUrl}?page=${page}&limit=50`);
+      return {
+        key,
+        page,
+        messages: response.data.data as IMessage[],
+        meta: response.data.meta as { page: number; limit: number; total: number; totalPage: number } | undefined,
+      };
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
       return rejectWithValue(err.response?.data?.message || 'Failed to fetch messages');
@@ -43,9 +78,19 @@ export const fetchMessages = createAsyncThunk(
 
 export const sendMessage = createAsyncThunk(
   'chat/sendMessage',
-  async ({ receiverId, content }: { receiverId: string; content: string }, { rejectWithValue }) => {
+  async (
+    payload: {
+      receiverId?: string;
+      conversationId?: string;
+      content: string;
+      replyTo?: string;
+      isEncrypted?: boolean;
+      encryption?: { iv: string; keyVersion?: number; algorithm?: string };
+    },
+    { rejectWithValue }
+  ) => {
     try {
-      const response = await api.post('/message/send', { receiverId, content });
+      const response = await api.post('/message/send', payload);
       return response.data.data;
     } catch (error: unknown) {
       const err = error as { response?: { data?: { message?: string } } };
@@ -71,103 +116,131 @@ const chatSlice = createSlice({
   name: 'chat',
   initialState,
   reducers: {
-    setActiveConversation: (state, action: PayloadAction<string | null>) => {
-      state.activeConversation = action.payload;
-    },
-    // Add an optimistic message immediately when user starts sending (temporary id)
-    addOptimisticMessage: (state, action: PayloadAction<any>) => {
-      const message = action.payload;
-      const conversationKey = message.receiverId;
-
-      if (!state.messages[conversationKey]) {
-        state.messages[conversationKey] = [];
-      }
-      state.messages[conversationKey].push(message);
-    },
-    // Replace a temporary optimistic message with the server-confirmed message
-    reconcileMessage: (state, action: PayloadAction<{ tempId: string; message: any }>) => {
-      const { tempId, message } = action.payload;
-      const conversationKey = message.receiverId || message.receiver || (message.senderId === state.activeConversation ? message.senderId : message.receiverId);
-
-      if (!state.messages[conversationKey]) {
-        state.messages[conversationKey] = [];
-      }
-
-      const idx = state.messages[conversationKey].findIndex(m => m._id === tempId);
-      const normalizedMessage = {
-        ...message,
-        senderId: typeof message.sender === 'object' && message.sender?._id ? message.sender._id : (message.senderId || message.sender),
-        receiverId: typeof message.receiver === 'object' && message.receiver?._id ? message.receiver._id : (message.receiverId || message.receiver),
-      };
-
-      if (idx !== -1) {
-        state.messages[conversationKey][idx] = normalizedMessage;
+    setActiveConversation: (
+      state,
+      action: PayloadAction<string | null | { id: string | null; type?: 'direct' | 'group' }>
+    ) => {
+      if (action.payload && typeof action.payload === 'object') {
+        state.activeConversation = action.payload.id;
+        state.activeConversationType = action.payload.type || 'direct';
       } else {
-        state.messages[conversationKey].push(normalizedMessage);
+        state.activeConversation = action.payload;
       }
     },
-    // Mark an optimistic message as failed
-    markMessageFailed: (state, action: PayloadAction<{ tempId: string; conversationId: string }>) => {
-      const { tempId, conversationId } = action.payload;
-      if (!state.messages[conversationId]) return;
-      const msg = state.messages[conversationId].find(m => m._id === tempId);
-      if (msg) {
-        msg.status = 'failed';
+    upsertConversation: (state, action: PayloadAction<IConversation>) => {
+      const idx = state.conversations.findIndex((c) => c._id === action.payload._id);
+      if (idx !== -1) {
+        state.conversations[idx] = action.payload;
+      } else {
+        state.conversations.unshift(action.payload);
       }
     },
-    addMessage: (state, action: PayloadAction<IMessage>) => {
-      const message = action.payload;
-      const conversationKey = message.receiverId;
-
-      if (!state.messages[conversationKey]) {
-        state.messages[conversationKey] = [];
+    removeConversation: (state, action: PayloadAction<string>) => {
+      state.conversations = state.conversations.filter((c) => c._id !== action.payload);
+      if (state.activeConversation === action.payload) {
+        state.activeConversation = null;
       }
-      state.messages[conversationKey].push(message);
     },
-    receiveMessage: (state, action: PayloadAction<any>) => {
-      const message = action.payload;
+    addOptimisticMessage: (state, action: PayloadAction<{ key: string; message: IMessage }>) => {
+      const { key, message } = action.payload;
+      if (!state.messages[key]) state.messages[key] = [];
+      state.messages[key].push(message);
+    },
+    reconcileMessage: (
+      state,
+      action: PayloadAction<{ key: string; tempId: string; message: any }>
+    ) => {
+      const { key, tempId, message } = action.payload;
+      if (!state.messages[key]) state.messages[key] = [];
 
-      // Handle both populated (sender as object) and unpopulated (senderId as string) formats
-      const senderId = typeof message.sender === 'object' && message.sender?._id
-        ? message.sender._id
-        : (message.senderId || message.sender);
-      const receiverId = typeof message.receiver === 'object' && message.receiver?._id
-        ? message.receiver._id
-        : (message.receiverId || message.receiver);
-
-      // The senderId is the person who sent it (the friend)
-      // We want to add it to that friend's conversation
-      const conversationKey = senderId;
-
-      if (!state.messages[conversationKey]) {
-        state.messages[conversationKey] = [];
-      }
-
-      // Check if message already exists (avoid duplicates)
-      const existingMessage = state.messages[conversationKey].find(
-        m => m._id === message._id
-      );
-
-      if (!existingMessage) {
-        // Normalize the message format for storage
-        const normalizedMessage = {
-          ...message,
-          senderId,
-          receiverId,
-          status: message.status ? message.status.toUpperCase() : 'SENT', // Normalize to uppercase
+      const normalized = normalizeMessage(message);
+      const idx = state.messages[key].findIndex((m) => m._id === tempId);
+      if (idx !== -1) {
+        state.messages[key][idx] = {
+          ...normalized,
+          decryptedContent: state.messages[key][idx].decryptedContent || normalized.decryptedContent,
         };
-        state.messages[conversationKey].push(normalizedMessage);
+      } else if (!state.messages[key].some((m) => m._id === normalized._id)) {
+        state.messages[key].push(normalized);
       }
-
-      // Update conversation
-      const conversation = state.conversations.find(c =>
-        Array.isArray(c.participants) && c.participants.includes(senderId)
-      );
-      if (conversation) {
-        conversation.lastMessage = message;
-        if (state.activeConversation !== senderId) {
-          conversation.unreadCount = (conversation.unreadCount || 0) + 1;
+    },
+    markMessageFailed: (state, action: PayloadAction<{ tempId: string; key: string }>) => {
+      const list = state.messages[action.payload.key];
+      if (!list) return;
+      const msg = list.find((m) => m._id === action.payload.tempId);
+      if (msg) msg.status = 'failed';
+    },
+    receiveMessage: (state, action: PayloadAction<{ key: string; message: any }>) => {
+      const { key, message } = action.payload;
+      if (!state.messages[key]) state.messages[key] = [];
+      const normalized = normalizeMessage(message);
+      if (!state.messages[key].some((m) => m._id === normalized._id)) {
+        state.messages[key].push(normalized);
+      }
+    },
+    updateMessageEdited: (state, action: PayloadAction<{ key: string; message: any }>) => {
+      const list = state.messages[action.payload.key];
+      if (!list) return;
+      const normalized = normalizeMessage(action.payload.message);
+      const idx = list.findIndex((m) => m._id === normalized._id);
+      if (idx !== -1) {
+        list[idx] = { ...list[idx], ...normalized };
+      }
+    },
+    updateMessageReactions: (
+      state,
+      action: PayloadAction<{ messageId: string; reactions: { emoji: string; userId: string }[] }>
+    ) => {
+      Object.keys(state.messages).forEach((key) => {
+        const msg = state.messages[key].find((m) => m._id === action.payload.messageId);
+        if (msg) msg.reactions = action.payload.reactions;
+      });
+    },
+    markMessageDeletedForEveryone: (state, action: PayloadAction<{ messageId: string }>) => {
+      Object.keys(state.messages).forEach((key) => {
+        const msg = state.messages[key].find((m) => m._id === action.payload.messageId);
+        if (msg) {
+          msg.isDeletedForEveryone = true;
+          msg.isDeleted = true;
+          msg.content = '';
+          msg.decryptedContent = '';
+          msg.fileUrl = undefined;
         }
+      });
+    },
+    updateMessageStatus: (
+      state,
+      action: PayloadAction<{ messageId: string; status: string }>
+    ) => {
+      const normalizedStatus = action.payload.status.toUpperCase() as IMessage['status'];
+      Object.keys(state.messages).forEach((key) => {
+        const msg = state.messages[key].find((m) => m._id === action.payload.messageId);
+        if (msg) msg.status = normalizedStatus;
+      });
+    },
+    markConversationMessagesAsRead: (
+      state,
+      action: PayloadAction<{ conversationKey?: string; conversationId?: string; readBy?: string }>
+    ) => {
+      const { conversationKey, conversationId, readBy } = action.payload;
+      const keysToUpdate = new Set<string>();
+      if (conversationKey) keysToUpdate.add(conversationKey);
+      if (conversationId) keysToUpdate.add(conversationId);
+      if (readBy) keysToUpdate.add(readBy);
+
+      keysToUpdate.forEach((k) => {
+        if (state.messages[k]) {
+          state.messages[k].forEach((m) => {
+            if (!readBy || m.senderId !== readBy) {
+              m.status = 'READ';
+            }
+          });
+        }
+      });
+
+      if (conversationId) {
+        const conv = state.conversations.find((c) => c._id === conversationId);
+        if (conv && !readBy) conv.unreadCount = 0;
       }
     },
     setOnlineUsers: (state, action: PayloadAction<string[]>) => {
@@ -179,125 +252,76 @@ const chatSlice = createSlice({
       }
     },
     removeOnlineUser: (state, action: PayloadAction<string>) => {
-      state.onlineUsers = state.onlineUsers.filter(id => id !== action.payload);
+      state.onlineUsers = state.onlineUsers.filter((id) => id !== action.payload);
     },
-    setTyping: (state, action: PayloadAction<{ userId: string; isTyping: boolean }>) => {
-      state.typingUsers[action.payload.userId] = action.payload.isTyping;
-    },
-    updateMessagesReadStatus: (state, action: PayloadAction<{ conversationId: string; readBy: string }>) => {
-      // The 'readBy' user has read the messages
-      // readBy is the person who READ the messages (receiver)
-      // We need to mark messages sent TO readBy as 'read'
-      // Messages are stored in state.messages[otherUserId]
-
-      const { readBy } = action.payload;
-
-
-
-      // The messages with readBy are stored in state.messages[readBy]
-      if (state.messages[readBy]) {
-        let updatedCount = 0;
-        const beforeUpdate = state.messages[readBy].map(m => ({ id: m._id, status: m.status, senderId: m.senderId, receiverId: m.receiverId }));
-
-        state.messages[readBy] = state.messages[readBy].map(msg => {
-          // Mark messages as read where receiverId === readBy (messages TO the person who read them)
-          // These are messages the current user SENT to readBy
-          const normalizedStatus = msg.status?.toUpperCase();
-          if (msg.receiverId === readBy && normalizedStatus !== 'READ') {
-            updatedCount++;
-            return {
-              ...msg,
-              status: 'READ' as const
-            };
-          }
-          return msg;
-        });
-
-        const afterUpdate = state.messages[readBy].map(m => ({ id: m._id, status: m.status }));
-        console.log(`📊 Before:`, beforeUpdate);
-        console.log(`📊 After:`, afterUpdate);
-        console.log(`📊 Updated ${updatedCount} messages to read status`);
+    setUserTyping: (
+      state,
+      action: PayloadAction<{ key: string; userId: string; userName?: string; isTyping: boolean }>
+    ) => {
+      const { key, userId, userName, isTyping } = action.payload;
+      if (isTyping) {
+        state.typingUsers[key] = { userId, userName };
       } else {
-        console.log('⚠️ No messages found for conversation with user:', readBy);
+        delete state.typingUsers[key];
       }
     },
-    clearMessages: (state) => {
-      state.messages = {};
+    clearChatError: (state) => {
+      state.error = null;
     },
   },
   extraReducers: (builder) => {
     builder
-      // Fetch conversations
       .addCase(fetchConversations.pending, (state) => {
         state.loading = true;
-        state.error = null;
       })
       .addCase(fetchConversations.fulfilled, (state, action) => {
         state.loading = false;
-        state.conversations = action.payload;
+        state.conversations = action.payload || [];
       })
       .addCase(fetchConversations.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload as string;
       })
-      // Fetch messages
       .addCase(fetchMessages.pending, (state) => {
         state.loading = true;
-        state.error = null;
       })
       .addCase(fetchMessages.fulfilled, (state, action) => {
         state.loading = false;
-        // Normalize messages to have senderId and receiverId
-        const normalizedMessages = action.payload.messages.map((msg: any) => {
-          const senderId = typeof msg.sender === 'object' && msg.sender?._id
-            ? msg.sender._id
-            : (msg.senderId || msg.sender);
-          const receiverId = typeof msg.receiver === 'object' && msg.receiver?._id
-            ? msg.receiver._id
-            : (msg.receiverId || msg.receiver);
-
-          return {
-            ...msg,
-            senderId,
-            receiverId,
-            status: msg.status ? msg.status.toUpperCase() : 'SENT', // Normalize to uppercase to match backend
-          };
-        });
-        state.messages[action.payload.otherUserId] = normalizedMessages;
+        const { key, messages, page } = action.payload;
+        const normalized = (messages || []).map(normalizeMessage);
+        if (page > 1 && state.messages[key]) {
+          const existingIds = new Set(state.messages[key].map((m) => m._id));
+          const uniqueOlder = normalized.filter((m) => !existingIds.has(m._id));
+          state.messages[key] = [...uniqueOlder, ...state.messages[key]];
+        } else {
+          state.messages[key] = normalized;
+        }
       })
       .addCase(fetchMessages.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload as string;
-      })
-      // Send message
-      .addCase(sendMessage.fulfilled, (state) => {
-        // Message is already handled by optimistic UI (addOptimisticMessage + reconcileMessage)
-        // No need to add it here again
-        state.loading = false;
-      })
-      // Mark as read
-      .addCase(markAsRead.fulfilled, (state, action) => {
-        const conversation = state.conversations.find(c => c._id === action.payload.conversationId);
-        if (conversation) {
-          conversation.unreadCount = 0;
-        }
       });
   },
 });
 
 export const {
   setActiveConversation,
-  addMessage,
+  upsertConversation,
+  removeConversation,
   addOptimisticMessage,
   reconcileMessage,
   markMessageFailed,
   receiveMessage,
+  updateMessageEdited,
+  updateMessageReactions,
+  markMessageDeletedForEveryone,
+  updateMessageStatus,
+  markConversationMessagesAsRead,
   setOnlineUsers,
   addOnlineUser,
   removeOnlineUser,
-  setTyping,
-  updateMessagesReadStatus,
-  clearMessages,
+  setUserTyping,
+  clearChatError,
 } = chatSlice.actions;
 
 export default chatSlice.reducer;

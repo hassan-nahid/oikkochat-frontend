@@ -1,0 +1,17 @@
+{
+  "name": "Oikko.me — Private Realtime Chat",
+  "short_name": "Oikko",
+  "description": "End-to-end encrypted single & group messaging with HD video calls.",
+  "start_url": "/chat",
+  "display": "standalone",
+  "background_color": "#0B0E14",
+  "theme_color": "#10B981",
+  "icons": [
+    {
+      "src": "/oikko.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

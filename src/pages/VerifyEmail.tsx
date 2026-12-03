@@ -1,9 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router';
-import { Button } from '../components/ui/button';
-import { Mail, Loader2, ShieldCheck } from 'lucide-react';
-import { api } from '../config/api';
+import { motion } from 'framer-motion';
+import { Loader2, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
+import { api } from '../config/api';
 
 export default function VerifyEmail() {
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
@@ -12,10 +12,10 @@ export default function VerifyEmail() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [countdown, setCountdown] = useState(0);
-  
+
   const navigate = useNavigate();
   const location = useLocation();
-  const { email, name } = location.state || {};
+  const { email, name } = (location.state as { email?: string; name?: string } | null) || {};
 
   useEffect(() => {
     if (!email) {
@@ -24,231 +24,158 @@ export default function VerifyEmail() {
   }, [email, navigate]);
 
   useEffect(() => {
-    if (countdown > 0) {
-      const timer = setTimeout(() => setCountdown(countdown - 1), 1000);
-      return () => clearTimeout(timer);
-    }
+    if (countdown <= 0) return;
+    const timer = window.setTimeout(() => setCountdown((c) => c - 1), 1000);
+    return () => window.clearTimeout(timer);
   }, [countdown]);
 
   const handleChange = (index: number, value: string) => {
-    if (value.length > 1) {
-      value = value[0];
-    }
-    
-    if (!/^\d*$/.test(value)) {
-      return;
-    }
+    const digit = value.slice(-1);
+    if (!/^\d*$/.test(digit)) return;
 
-    const newOtp = [...otp];
-    newOtp[index] = value;
-    setOtp(newOtp);
+    const next = [...otp];
+    next[index] = digit;
+    setOtp(next);
     setError('');
 
-    // Auto focus next input
-    if (value && index < 5) {
-      const nextInput = document.getElementById(`otp-${index + 1}`);
-      nextInput?.focus();
+    if (digit && index < 5) {
+      document.getElementById(`otp-${index + 1}`)?.focus();
     }
   };
 
   const handleKeyDown = (index: number, e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'Backspace' && !otp[index] && index > 0) {
-      const prevInput = document.getElementById(`otp-${index - 1}`);
-      prevInput?.focus();
+      document.getElementById(`otp-${index - 1}`)?.focus();
     }
   };
 
   const handlePaste = (e: React.ClipboardEvent) => {
     e.preventDefault();
-    const pastedData = e.clipboardData.getData('text').slice(0, 6);
-    
-    if (!/^\d+$/.test(pastedData)) {
-      return;
+    const pasted = e.clipboardData.getData('text').replace(/\D/g, '').slice(0, 6);
+    if (!pasted) return;
+    const next = [...otp];
+    for (let i = 0; i < pasted.length; i++) {
+      next[i] = pasted[i];
     }
-
-    const newOtp = [...otp];
-    for (let i = 0; i < pastedData.length && i < 6; i++) {
-      newOtp[i] = pastedData[i];
-    }
-    setOtp(newOtp);
+    setOtp(next);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
     const otpValue = otp.join('');
-    
     if (otpValue.length !== 6) {
-      setError('Please enter all 6 digits');
+      setError('Enter the 6-digit verification code');
       return;
     }
 
     setLoading(true);
     setError('');
-    setSuccess('');
-
     try {
-      const response = await api.post('/otp/verify', {
-        email,
-        otp: otpValue,
-      });
-
-      // Only redirect if verification was successful
-      if (response.data.success) {
-        toast.success('Email verified successfully!');
-        setSuccess('Email verified successfully! Redirecting to login...');
-        
-        setTimeout(() => {
-          navigate('/login', { 
-            state: { message: 'Email verified! Please login to continue.' }
-          });
-        }, 2000);
-      }
+      await api.post('/otp/verify', { email, otp: otpValue });
+      setSuccess('Email verified! Redirecting to login...');
+      toast.success('Email verified');
+      window.setTimeout(() => {
+        navigate('/login', { state: { message: 'Email verified! You can now sign in.' } });
+      }, 1200);
     } catch (err: unknown) {
-      // On error, stay on the page and show error message
-      const error = err as { response?: { data?: { message?: string } } };
-      const errorMsg = error.response?.data?.message || 'Invalid OTP. Please try again.';
-      toast.error(errorMsg);
-      setError(errorMsg);
-      setOtp(['', '', '', '', '', '']);
-      document.getElementById('otp-0')?.focus();
-      setLoading(false); // Stop loading immediately on error
+      const apiErr = err as { response?: { data?: { message?: string } } };
+      const msg = apiErr.response?.data?.message || 'Invalid or expired code';
+      setError(msg);
+      toast.error(msg);
+    } finally {
+      setLoading(false);
     }
   };
 
-  const handleResendOTP = async () => {
-    if (countdown > 0) return;
-    
+  const handleResend = async () => {
+    if (!email || countdown > 0) return;
     setResendLoading(true);
-    setError('');
-    setSuccess('');
-
     try {
-      console.log('Sending OTP to:', email, 'Name:', name);
-      await api.post('/otp/send', {
-        email,
-        name,
-      });
-
-      toast.success('New OTP sent to your email!');
-      setSuccess('New OTP sent to your email!');
-      setCountdown(120); // 2 minutes cooldown
-      setTimeout(() => setSuccess(''), 3000);
-    } catch (err: unknown) {
-      const error = err as { response?: { data?: { message?: string } } };
-      console.error('OTP Send Error:', error);
-      const errorMsg = error.response?.data?.message || 'Failed to resend OTP. Please try again.';
-      toast.error(errorMsg);
-      setError(errorMsg);
+      await api.post('/otp/send', { email, name });
+      toast.success('Verification code resent');
+      setCountdown(60);
+    } catch {
+      toast.error('Failed to resend code');
     } finally {
       setResendLoading(false);
     }
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-md w-full">
-        <div className="bg-white shadow-2xl rounded-2xl p-8 space-y-6">
-          {/* Header */}
-          <div className="text-center">
-            <div className="mx-auto w-16 h-16 bg-gradient-to-br from-blue-500 to-purple-600 rounded-full flex items-center justify-center mb-4">
-              <Mail className="h-8 w-8 text-white" />
-            </div>
-            <h2 className="text-3xl font-bold text-gray-900">
-              Verify Your Email
-            </h2>
-            <p className="mt-2 text-sm text-gray-600">
-              We've sent a 6-digit code to
-            </p>
-            <p className="mt-1 text-sm font-semibold text-blue-600">
-              {email}
-            </p>
+    <div className="relative flex min-h-[calc(100vh-4rem)] items-center justify-center bg-[#0B0E14] px-4 py-12 text-zinc-100">
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4 }}
+        className="w-full max-w-md rounded-2xl border border-white/[0.09] bg-[#131720] p-8 shadow-2xl"
+      >
+        <div className="text-center">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-400">
+            <ShieldCheck className="h-6 w-6" />
           </div>
-
-          {/* OTP Input Form */}
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {error && (
-              <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg text-sm">
-                {error}
-              </div>
-            )}
-
-            {success && (
-              <div className="bg-green-50 border border-green-200 text-green-700 px-4 py-3 rounded-lg text-sm flex items-center gap-2">
-                <ShieldCheck className="h-5 w-5" />
-                {success}
-              </div>
-            )}
-
-            {/* OTP Input Boxes */}
-            <div className="flex justify-center gap-2 sm:gap-3">
-              {otp.map((digit, index) => (
-                <input
-                  key={index}
-                  id={`otp-${index}`}
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={1}
-                  value={digit}
-                  onChange={(e) => handleChange(index, e.target.value)}
-                  onKeyDown={(e) => handleKeyDown(index, e)}
-                  onPaste={handlePaste}
-                  className="w-12 h-14 sm:w-14 sm:h-16 text-center text-2xl font-bold border-2 border-gray-300 rounded-lg focus:border-blue-500 focus:outline-none focus:ring-2 focus:ring-blue-200 transition-all"
-                  disabled={loading}
-                />
-              ))}
-            </div>
-
-            {/* Submit Button */}
-            <Button
-              type="submit"
-              className="w-full bg-gradient-to-r from-blue-500 to-purple-600 hover:from-blue-600 hover:to-purple-700 text-white font-semibold py-3 rounded-lg transition-all duration-200 shadow-lg hover:shadow-xl"
-              disabled={loading || otp.some(digit => !digit)}
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                  Verifying...
-                </>
-              ) : (
-                'Verify Email'
-              )}
-            </Button>
-          </form>
-
-          {/* Resend OTP */}
-          <div className="text-center space-y-3">
-            <p className="text-sm text-gray-600">
-              Didn't receive the code?
-            </p>
-            {countdown > 0 ? (
-              <p className="text-sm font-semibold text-gray-500">
-                Resend OTP in {Math.floor(countdown / 60)}:{(countdown % 60).toString().padStart(2, '0')}
-              </p>
-            ) : (
-              <button
-                type="button"
-                onClick={handleResendOTP}
-                disabled={resendLoading}
-                className="text-sm font-semibold text-blue-600 hover:text-blue-700 disabled:text-gray-400 transition-colors"
-              >
-                {resendLoading ? 'Sending...' : 'Resend OTP'}
-              </button>
-            )}
-          </div>
-
-          {/* Back to Register */}
-          <div className="text-center pt-4 border-t border-gray-200">
-            <button
-              type="button"
-              onClick={() => navigate('/register')}
-              className="text-sm text-gray-600 hover:text-gray-900 transition-colors"
-            >
-              ← Back to Register
-            </button>
-          </div>
+          <h1 className="mt-4 text-2xl font-bold tracking-tight text-white">Verify your email</h1>
+          <p className="mt-1.5 text-xs text-zinc-400">
+            We sent a 6-digit code to <span className="font-medium text-zinc-200">{email}</span>
+          </p>
         </div>
-      </div>
+
+        {error && (
+          <div className="mt-5 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-center text-xs text-red-300">
+            {error}
+          </div>
+        )}
+
+        {success && (
+          <div className="mt-5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-center text-xs text-emerald-300">
+            {success}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="mt-6 space-y-6">
+          <div className="flex justify-center gap-2.5" onPaste={handlePaste}>
+            {otp.map((digit, idx) => (
+              <input
+                key={idx}
+                id={`otp-${idx}`}
+                type="text"
+                inputMode="numeric"
+                maxLength={1}
+                value={digit}
+                onChange={(e) => handleChange(idx, e.target.value)}
+                onKeyDown={(e) => handleKeyDown(idx, e)}
+                className="h-12 w-11 rounded-xl border border-white/[0.12] bg-[#0B0E14] text-center text-lg font-bold text-white outline-none transition focus:border-emerald-500 tabular-nums"
+              />
+            ))}
+          </div>
+
+          <button
+            type="submit"
+            disabled={loading}
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+          >
+            {loading ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>Verifying...</span>
+              </>
+            ) : (
+              <span>Verify Email</span>
+            )}
+          </button>
+        </form>
+
+        <div className="mt-6 text-center text-xs text-zinc-400">
+          Didn&apos;t receive the code?{' '}
+          <button
+            type="button"
+            onClick={handleResend}
+            disabled={resendLoading || countdown > 0}
+            className="font-semibold text-emerald-400 hover:text-emerald-300 disabled:opacity-50"
+          >
+            {countdown > 0 ? `Resend in ${countdown}s` : resendLoading ? 'Sending...' : 'Resend'}
+          </button>
+        </div>
+      </motion.div>
     </div>
   );
 }

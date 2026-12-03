@@ -101,7 +101,7 @@ export default function FriendsList({ onConversationClick, activeConversation, s
                   <h4 className="font-semibold text-sm md:text-base text-gray-900 truncate">{friend.name || friend.username}</h4>
                   {lastMessage && (
                     <span className="text-xs text-gray-500 ml-2 shrink-0">
-                      {getTimeDisplay(lastMessage.createdAt)}
+                      {getTimeDisplay(new Date(lastMessage.createdAt))}
                     </span>
                   )}
                 </div>

@@ -1,47 +1,44 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
+import type { Socket } from 'socket.io-client';
 import { useAppSelector } from './useRedux';
-import { initializeSocket, disconnectSocket, getSocket } from '../config/socket';
+import { initializeSocket, disconnectSocket, getSocket, subscribeSocket } from '../config/socket';
 
-export const useSocket = () => {
+export const useSocket = (): Socket | null => {
   const { isAuthenticated } = useAppSelector((state) => state.auth);
+  const [socketInstance, setSocketInstance] = useState<Socket | null>(() => {
+    const existing = getSocket();
+    if (existing) return existing;
+    const token = localStorage.getItem('accessToken');
+    if (isAuthenticated && token) {
+      return initializeSocket(token);
+    }
+    return null;
+  });
 
   useEffect(() => {
+    const unsubscribe = subscribeSocket((s) => {
+      setSocketInstance(s);
+    });
+
     if (isAuthenticated) {
       const token = localStorage.getItem('accessToken');
-      
       if (token) {
-        const socket = initializeSocket(token);
-        
-        // Connect the socket
-        if (!socket.connected) {
-          socket.connect();
+        const s = initializeSocket(token);
+        if (!s.connected) {
+          s.connect();
         }
-
-        // Socket connection events
-        socket.on('connect', () => {
-          console.log('✅ Socket connected successfully!');
-        });
-
-        socket.on('connect_error', (error) => {
-          console.error('❌ Socket connection error:', error.message);
-        });
-
-        socket.on('disconnect', (reason) => {
-          console.log('🔌 Socket disconnected:', reason);
-        });
-
-        return () => {
-          console.log('🔌 Cleaning up socket connection...');
-          disconnectSocket();
-        };
       }
     } else {
-      // Disconnect socket if not authenticated
-      const socket = getSocket();
-      if (socket?.connected) {
-        console.log('🔌 Disconnecting socket (not authenticated)...');
+      const existing = getSocket();
+      if (existing?.connected) {
         disconnectSocket();
       }
     }
+
+    return () => {
+      unsubscribe();
+    };
   }, [isAuthenticated]);
+
+  return socketInstance;
 };
