@@ -184,6 +184,7 @@ export default function Chat() {
   // E2EE decrypted cache (messageId -> plaintext) + safety number
   const [decryptedMap, setDecryptedMap] = useState<Record<string, string>>({});
   const [e2eeReady, setE2eeReady] = useState(false);
+  const [showBackupPrompt, setShowBackupPrompt] = useState(false);
   const [safetyNumber, setSafetyNumber] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -220,25 +221,43 @@ export default function Chat() {
     [activeMessageKey, messages]
   );
 
-  // Initialize E2EE keys on mount
+  // Initialize E2EE keys on mount — check cloud backup BEFORE overwriting public key on a new device!
   useEffect(() => {
     if (!user?._id || !isWebCryptoSupported()) return;
     let cancelled = false;
 
     const setupE2EE = async () => {
       try {
-        const { publicKeyBase64 } = await initUserE2EE(user._id);
-        await api.put('/user/e2ee/public-key', { publicKey: publicKeyBase64 });
-        if (!cancelled) setE2eeReady(true);
-
-        // Check if user has an encrypted cloud backup
+        // 1. Check if cloud PIN backup exists first
+        let existingCloudBackup: { ciphertext: string; iv: string; salt: string } | null = null;
         try {
           const backupRes = await api.get('/user/e2ee/backup');
-          if (!cancelled && backupRes.data?.data?.ciphertext) {
-            setCloudKeyBackup(backupRes.data.data);
+          if (backupRes.data?.data?.ciphertext) {
+            existingCloudBackup = backupRes.data.data;
+            if (!cancelled) setCloudKeyBackup(existingCloudBackup);
           }
         } catch {
           // Optional backup check
+        }
+
+        // 2. Check if this device already has a local key pair
+        const existingLocalPub = await getLocalPublicKeyBase64(user._id);
+
+        if (!existingLocalPub && existingCloudBackup) {
+          // Brand new device AND user already has a PIN backup -> prompt restore instead of overwriting keys!
+          if (!cancelled) {
+            setE2eeModalMode('restore');
+          }
+          return;
+        }
+
+        const { publicKeyBase64 } = await initUserE2EE(user._id);
+        await api.put('/user/e2ee/public-key', { publicKey: publicKeyBase64 });
+        if (!cancelled) {
+          setE2eeReady(true);
+          if (!existingCloudBackup) {
+            setShowBackupPrompt(true);
+          }
         }
       } catch {
         // Fallback gracefully if WebCrypto unavailable
@@ -946,7 +965,7 @@ export default function Chat() {
 
   return (
     <div
-      className={`flex h-[100dvh] w-full overflow-hidden font-['Plus_Jakarta_Sans',system-ui,sans-serif] ${bgCanvas}`}
+      className={`fixed inset-0 flex h-[100dvh] w-full overflow-hidden font-['Plus_Jakarta_Sans',system-ui,sans-serif] ${bgCanvas}`}
     >
       {/* Desktop Left Navigation Rail */}
       <aside
@@ -1359,7 +1378,7 @@ export default function Chat() {
       <main
         className={`${
           activeConversation ? 'flex' : 'hidden md:flex'
-        } relative flex-1 flex-col min-w-0`}
+        } relative flex-1 flex-col min-w-0 min-h-0 overflow-hidden`}
         onDragOver={(e) => {
           e.preventDefault();
           if (activeConversation) setIsDragging(true);
@@ -1400,15 +1419,42 @@ export default function Chat() {
               </div>
             )}
 
+            {/* E2EE Multi-Device Sync PIN Prompt Banner */}
+            {showBackupPrompt && !cloudKeyBackup && (
+              <div className="flex shrink-0 items-center justify-between gap-2 border-b border-emerald-500/25 bg-emerald-500/10 px-3 sm:px-5 py-1.5 text-[11px] text-emerald-300">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <KeyRound className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                  <span className="truncate">Set a Sync PIN to read encrypted chats on other devices</span>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => setE2eeModalMode('backup')}
+                    className="rounded-md bg-emerald-600 px-2.5 py-0.5 text-[11px] font-semibold text-white hover:bg-emerald-500"
+                  >
+                    Set PIN
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowBackupPrompt(false)}
+                    className="rounded p-0.5 text-emerald-300/70 hover:text-white"
+                    aria-label="Dismiss"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* Chat Header */}
             <header
-              className={`flex shrink-0 items-center justify-between border-b px-3 sm:px-5 py-3 ${bgSurface} ${borderCol}`}
+              className={`flex shrink-0 items-center justify-between gap-2 border-b px-2.5 sm:px-5 py-2.5 sm:py-3 ${bgSurface} ${borderCol}`}
             >
-              <div className="flex items-center gap-3 min-w-0">
+              <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
                 <button
                   type="button"
                   onClick={() => dispatch(setActiveConversation(null))}
-                  className={`md:hidden rounded-lg p-1.5 ${hoverItem}`}
+                  className={`md:hidden shrink-0 rounded-lg p-1.5 ${hoverItem}`}
                   aria-label="Back to chats"
                 >
                   <ArrowLeft className="h-5 w-5" />
@@ -1416,14 +1462,14 @@ export default function Chat() {
 
                 <div className="relative shrink-0">
                   {isActiveGroup ? (
-                    <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-500">
-                      <Users className="h-5 w-5" />
+                    <div className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-500">
+                      <Users className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
                     </div>
                   ) : (
                     <UserAvatar
                       src={activeDirectFriend?.picture}
                       name={activeDirectFriend?.name}
-                      className="h-10 w-10"
+                      className="h-9 w-9 sm:h-10 sm:w-10"
                       textClassName="text-xs"
                     />
                   )}
@@ -1432,7 +1478,7 @@ export default function Chat() {
                   )}
                 </div>
 
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-1.5">
                     <h2 className="truncate text-sm font-semibold">
                       {isActiveGroup
@@ -1441,14 +1487,15 @@ export default function Chat() {
                     </h2>
                     {isE2eeActiveForChat && (
                       <span
-                        className="inline-flex items-center gap-0.5 rounded-md bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-medium text-emerald-500"
+                        className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-medium text-emerald-500"
                         title="End-to-End Encrypted"
                       >
-                        <Lock className="h-2.5 w-2.5" /> E2EE
+                        <Lock className="h-2.5 w-2.5" />
+                        <span className="hidden sm:inline">E2EE</span>
                       </span>
                     )}
                   </div>
-                  <p className={`truncate text-xs ${mutedText}`}>
+                  <p className={`truncate text-[11px] sm:text-xs ${mutedText}`}>
                     {activeTypingInfo ? (
                       <span className="inline-flex items-center gap-1.5 text-emerald-400 font-medium">
                         <span className="flex items-center gap-0.5">
@@ -1456,7 +1503,7 @@ export default function Chat() {
                           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-bounce [animation-delay:-0.15s]" />
                           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-bounce" />
                         </span>
-                        <span>{activeTypingInfo}</span>
+                        <span className="truncate">{activeTypingInfo}</span>
                       </span>
                     ) : isActiveGroup ? (
                       `${activeConvObj?.participants.length || 0} members`
@@ -1470,7 +1517,7 @@ export default function Chat() {
               </div>
 
               {/* Header Actions */}
-              <div className="flex items-center gap-1">
+              <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
                 {!isActiveGroup && activeDirectFriend && (
                   <>
                     <button
@@ -1478,20 +1525,20 @@ export default function Chat() {
                       onClick={() =>
                         videoCall.callPeer(activeDirectFriend._id, false, activeDirectFriend.name)
                       }
-                      className={`flex h-9 w-9 items-center justify-center rounded-xl transition ${mutedText} ${hoverItem}`}
+                      className={`flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl transition ${mutedText} ${hoverItem}`}
                       title="Audio call"
                     >
-                      <Phone className="h-4.5 w-4.5" />
+                      <Phone className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
                     </button>
                     <button
                       type="button"
                       onClick={() =>
                         videoCall.callPeer(activeDirectFriend._id, true, activeDirectFriend.name)
                       }
-                      className={`flex h-9 w-9 items-center justify-center rounded-xl transition ${mutedText} ${hoverItem}`}
+                      className={`flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl transition ${mutedText} ${hoverItem}`}
                       title="Video call"
                     >
-                      <Video className="h-4.5 w-4.5" />
+                      <Video className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
                     </button>
                   </>
                 )}
@@ -1502,7 +1549,7 @@ export default function Chat() {
                     setShowInChatSearch((v) => !v);
                     if (showInChatSearch) setInChatQuery('');
                   }}
-                  className={`flex h-9 w-9 items-center justify-center rounded-xl transition ${
+                  className={`hidden sm:flex h-9 w-9 items-center justify-center rounded-xl transition ${
                     showInChatSearch
                       ? 'bg-emerald-500/15 text-emerald-500'
                       : `${mutedText} ${hoverItem}`
@@ -1515,12 +1562,12 @@ export default function Chat() {
                 <button
                   type="button"
                   onClick={() => setShowInfoDrawer((v) => !v)}
-                  className={`flex h-9 w-9 items-center justify-center rounded-xl transition ${
+                  className={`flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl transition ${
                     showInfoDrawer ? 'bg-emerald-500/15 text-emerald-500' : `${mutedText} ${hoverItem}`
                   }`}
                   title="Chat info & encryption"
                 >
-                  <Info className="h-4.5 w-4.5" />
+                  <Info className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
                 </button>
               </div>
             </header>
@@ -2125,8 +2172,22 @@ export default function Chat() {
           userId={user._id}
           existingBackup={cloudKeyBackup}
           onClose={() => setE2eeModalMode(null)}
-          onSuccess={() => {
+          onSuccess={async () => {
+            setE2eeReady(true);
+            setShowBackupPrompt(false);
             setDecryptedMap({});
+            try {
+              const pub = await getLocalPublicKeyBase64(user._id);
+              if (pub) {
+                await api.put('/user/e2ee/public-key', { publicKey: pub });
+              }
+              const backupRes = await api.get('/user/e2ee/backup');
+              if (backupRes.data?.data?.ciphertext) {
+                setCloudKeyBackup(backupRes.data.data);
+              }
+            } catch {
+              // Non-blocking
+            }
           }}
         />
       )}
