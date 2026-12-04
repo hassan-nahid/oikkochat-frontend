@@ -4,6 +4,7 @@ import {
   Bell,
   Camera,
   KeyRound,
+  Link2,
   Loader2,
   Lock,
   Save,
@@ -24,6 +25,7 @@ import {
   requestBrowserNotificationPermission,
   setBrowserNotifEnabled,
   setSoundEnabled,
+  subscribeToWebPush,
 } from '../../lib/notifications';
 
 interface ProfileSettingsModalProps {
@@ -151,10 +153,11 @@ export default function ProfileSettingsModal({
         toast.error('Notifications are blocked in your browser settings');
         return;
       }
+      await subscribeToWebPush(api);
     }
     setBrowserNotifOn(next);
     setBrowserNotifEnabled(next);
-    toast.success(next ? 'Browser notifications enabled' : 'Browser notifications muted');
+    toast.success(next ? 'Push & browser notifications enabled' : 'Notifications muted');
   };
 
   const panelBg = darkMode
@@ -254,6 +257,20 @@ export default function ProfileSettingsModal({
                       />
                     </div>
                     <p className={`mt-2 text-xs ${mutedText}`}>@{user?.username}</p>
+                    {user?.username && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const link = `${window.location.origin}/u/${user.username}`;
+                          navigator.clipboard?.writeText(link);
+                          toast.success('Profile invite link copied!');
+                        }}
+                        className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-400 hover:bg-emerald-500/20"
+                      >
+                        <Link2 className="h-3 w-3" />
+                        <span>Copy my profile link</span>
+                      </button>
+                    )}
                   </div>
 
                   <div className="space-y-1.5">

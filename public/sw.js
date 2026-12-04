@@ -62,3 +62,43 @@ self.addEventListener('fetch', (event) => {
     })
   );
 });
+
+// Background Web Push Notifications (works even when PWA is closed or phone is locked)
+self.addEventListener('push', (event) => {
+  if (!event.data) return;
+  let data = { title: 'Oikko.me', body: 'New message received', url: '/chat', tag: 'oikko-msg' };
+  try {
+    data = { ...data, ...event.data.json() };
+  } catch {
+    data.body = event.data.text();
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(data.title, {
+      body: data.body,
+      icon: '/icons/icon-192.png',
+      badge: '/icons/icon-192.png',
+      tag: data.tag,
+      renotify: true,
+      data: { url: data.url || '/chat' },
+    })
+  );
+});
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const targetUrl = event.notification.data?.url || '/chat';
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if ('focus' in client) {
+          client.focus();
+          if ('navigate' in client) client.navigate(targetUrl);
+          return;
+        }
+      }
+      return self.clients.openWindow(targetUrl);
+    })
+  );
+});

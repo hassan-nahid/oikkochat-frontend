@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
 import {
   Check,
+  Clock,
   Download,
   FileText,
   Image as ImageIcon,
+  Link2,
   LogOut,
   Pencil,
   ShieldCheck,
@@ -142,6 +144,46 @@ export default function ChatInfoDrawer({
       toast.info(`Removed ${memberName}`);
     } catch {
       toast.error('Failed to remove member');
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
+  const handleSetDisappearing = async (seconds: number) => {
+    if (!activeConvObj) return;
+    setBusyAction(true);
+    try {
+      const res = await api.patch(`/conversation/${activeConvObj._id}/disappearing`, {
+        disappearingSeconds: seconds,
+      });
+      onGroupUpdated(res.data.data);
+      toast.success(
+        seconds === 0
+          ? 'Disappearing messages turned off'
+          : seconds === 86400
+            ? 'New messages will disappear after 24 hours'
+            : 'New messages will disappear after 7 days'
+      );
+    } catch {
+      toast.error('Failed to update disappearing timer');
+    } finally {
+      setBusyAction(false);
+    }
+  };
+
+  const handleCopyGroupInvite = async () => {
+    if (!activeConvObj) return;
+    setBusyAction(true);
+    try {
+      const res = await api.post(`/conversation/group/${activeConvObj._id}/invite-code`);
+      const code = res.data?.data?.inviteCode;
+      if (code) {
+        const url = `${window.location.origin}/join/${code}`;
+        await navigator.clipboard.writeText(url);
+        toast.success('Group invite link copied!');
+      }
+    } catch {
+      toast.error('Failed to generate invite link');
     } finally {
       setBusyAction(false);
     }
@@ -299,6 +341,56 @@ export default function ChatInfoDrawer({
                   </div>
                 )}
               </div>
+
+              {/* Disappearing Messages Timer */}
+              {activeConvObj && (
+                <div className={`mt-4 rounded-xl border p-3.5 ${borderCol}`}>
+                  <div className="flex items-center gap-2 text-xs font-semibold">
+                    <Clock className="h-4 w-4 text-emerald-500" />
+                    <span>Disappearing Messages</span>
+                  </div>
+                  <p className={`mt-1 text-[11px] ${mutedText}`}>
+                    Auto-delete new messages after a set time
+                  </p>
+                  <div className="mt-2.5 grid grid-cols-3 gap-1.5">
+                    {[
+                      { label: 'Off', sec: 0 },
+                      { label: '24h', sec: 86400 },
+                      { label: '7d', sec: 604800 },
+                    ].map((opt) => {
+                      const active = (activeConvObj.disappearingSeconds || 0) === opt.sec;
+                      return (
+                        <button
+                          key={opt.label}
+                          type="button"
+                          disabled={busyAction}
+                          onClick={() => handleSetDisappearing(opt.sec)}
+                          className={`rounded-lg py-1.5 text-xs font-medium transition ${
+                            active
+                              ? 'bg-emerald-600 text-white'
+                              : `border ${borderCol} ${mutedText} ${hoverItem}`
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Shareable Group Invite Link */}
+              {isActiveGroup && activeConvObj && (
+                <button
+                  type="button"
+                  disabled={busyAction}
+                  onClick={handleCopyGroupInvite}
+                  className={`mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 py-2 text-xs font-medium text-emerald-400 transition hover:bg-emerald-500/20`}
+                >
+                  <Link2 className="h-3.5 w-3.5" />
+                  <span>Copy Group Invite Link</span>
+                </button>
+              )}
 
               {/* Group Members & Admin Controls */}
               {isActiveGroup && activeConvObj && (

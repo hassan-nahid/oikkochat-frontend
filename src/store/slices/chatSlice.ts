@@ -256,6 +256,17 @@ const chatSlice = createSlice({
         }
       });
     },
+    updateMessagePinned: (
+      state,
+      action: PayloadAction<{ messageId: string; isPinned: boolean }>
+    ) => {
+      Object.keys(state.messages).forEach((key) => {
+        const msg = state.messages[key].find((m) => m._id === action.payload.messageId);
+        if (msg) {
+          msg.isPinned = action.payload.isPinned;
+        }
+      });
+    },
     updateMessageStatus: (
       state,
       action: PayloadAction<{ messageId: string; status: string }>
@@ -365,6 +376,7 @@ export const {
   updateMessageEdited,
   updateMessageReactions,
   markMessageDeletedForEveryone,
+  updateMessagePinned,
   updateMessageStatus,
   markConversationMessagesAsRead,
   setOnlineUsers,

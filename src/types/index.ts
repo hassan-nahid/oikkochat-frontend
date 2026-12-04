@@ -67,6 +67,8 @@ export interface IMessage {
   status: 'sent' | 'delivered' | 'read' | 'sending' | 'failed' | 'SENT' | 'DELIVERED' | 'READ' | 'SENDING' | 'FAILED';
   isEdited?: boolean;
   editedAt?: Date | string;
+  isPinned?: boolean;
+  expiresAt?: Date | string;
   isDeleted?: boolean;
   isDeletedForEveryone?: boolean;
   createdAt: Date | string;
@@ -94,6 +96,8 @@ export interface IConversation {
   lastMessageAt?: Date | string;
   unreadCount: number;
   keyVersion?: number;
+  disappearingSeconds?: number;
+  inviteCode?: string | null;
   myEncryptedGroupKey?: IEncryptedGroupKeyEntry | null;
   createdAt: Date | string;
   updatedAt: Date | string;

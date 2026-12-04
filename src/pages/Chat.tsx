@@ -9,6 +9,7 @@ import {
   Clock,
   Copy,
   FileText,
+  Forward,
   Info,
   KeyRound,
   Loader2,
@@ -22,6 +23,7 @@ import {
   PhoneIncoming,
   PhoneMissed,
   PhoneOutgoing,
+  Pin,
   Plus,
   Reply,
   Search,
@@ -50,6 +52,7 @@ import {
   updateMessageEdited,
   updateMessageReactions,
   markMessageDeletedForEveryone,
+  updateMessagePinned,
   updateMessageStatus,
   markConversationMessagesAsRead,
   addOnlineUser,
@@ -76,6 +79,7 @@ import MediaLightbox from '../components/chat/MediaLightbox';
 import CreateGroupModal from '../components/chat/CreateGroupModal';
 import ProfileSettingsModal from '../components/chat/ProfileSettingsModal';
 import ChatInfoDrawer from '../components/chat/ChatInfoDrawer';
+import ForwardMessageModal from '../components/chat/ForwardMessageModal';
 import UserAvatar from '../components/ui/UserAvatar';
 import { playMessageSound, showBrowserNotification } from '../lib/notifications';
 import { compressImageIfNeeded } from '../lib/imageCompress';
@@ -107,6 +111,23 @@ function formatDateLabel(dateInput: Date | string): string {
   if (date.toDateString() === today.toDateString()) return 'Today';
   if (date.toDateString() === yesterday.toDateString()) return 'Yesterday';
   return date.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+function formatLastSeen(lastSeen?: Date | string): string {
+  if (!lastSeen) return 'Offline';
+  const date = new Date(lastSeen);
+  const diffMs = Date.now() - date.getTime();
+  const diffMin = Math.floor(diffMs / 60000);
+  if (diffMin < 1) return 'Last seen just now';
+  if (diffMin < 60) return `Last seen ${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `Last seen ${diffHr}h ago`;
+  const yesterday = new Date();
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (date.toDateString() === yesterday.toDateString()) {
+    return `Last seen yesterday at ${formatTime(date)}`;
+  }
+  return `Last seen ${date.toLocaleDateString([], { month: 'short', day: 'numeric' })}`;
 }
 
 function formatCallLogDuration(sec?: number): string {
@@ -175,6 +196,7 @@ export default function Chat() {
   const [editingMessage, setEditingMessage] = useState<IMessage | null>(null);
   const [reactionMenuMsgId, setReactionMenuMsgId] = useState<string | null>(null);
   const [actionSheetMsg, setActionSheetMsg] = useState<IMessage | null>(null);
+  const [forwardingMsg, setForwardingMsg] = useState<IMessage | null>(null);
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -446,6 +468,10 @@ export default function Chat() {
       dispatch(fetchConversations());
     };
 
+    const handleMessagePinned = (data: { messageId: string; isPinned: boolean }) => {
+      dispatch(updateMessagePinned(data));
+    };
+
     const handleStatusUpdate = (data: { messageId: string; status: string }) => {
       dispatch(updateMessageStatus(data));
     };
@@ -528,6 +554,7 @@ export default function Chat() {
     socket.on('message-edited', handleMessageEdited);
     socket.on('message-reaction', handleMessageReaction);
     socket.on('message-deleted', handleMessageDeleted);
+    socket.on('message-pinned', handleMessagePinned);
     socket.on('message-status-update', handleStatusUpdate);
     socket.on('messages-read', handleMessagesRead);
     socket.on('online-friends-list', handleOnlineFriends);
@@ -551,6 +578,7 @@ export default function Chat() {
       socket.off('message-edited', handleMessageEdited);
       socket.off('message-reaction', handleMessageReaction);
       socket.off('message-deleted', handleMessageDeleted);
+      socket.off('message-pinned', handleMessagePinned);
       socket.off('message-status-update', handleStatusUpdate);
       socket.off('messages-read', handleMessagesRead);
       socket.off('online-friends-list', handleOnlineFriends);
@@ -904,6 +932,40 @@ export default function Chat() {
     }
   };
 
+  const handleTogglePin = async (messageId: string) => {
+    try {
+      const res = await api.patch(`/message/${messageId}/pin`);
+      dispatch(
+        updateMessagePinned({
+          messageId,
+          isPinned: Boolean(res.data?.data?.isPinned),
+        })
+      );
+      toast.success(res.data?.data?.isPinned ? 'Message pinned' : 'Message unpinned');
+    } catch {
+      toast.error('Failed to pin message');
+    }
+  };
+
+  const handleForwardMessage = async (targetConv: IConversation) => {
+    if (!forwardingMsg) return;
+    const text = getMessageDisplayText(forwardingMsg) || forwardingMsg.fileUrl || '';
+    if (!text) return;
+
+    try {
+      await api.post('/message/send', {
+        conversationId: targetConv._id,
+        content: `↪ Forwarded: ${text}`,
+      });
+      toast.success(
+        `Forwarded to ${targetConv.type === 'group' ? targetConv.name : targetConv.otherUser?.name}`
+      );
+      dispatch(fetchConversations());
+    } catch {
+      toast.error('Failed to forward message');
+    }
+  };
+
   const handleLeaveGroup = async () => {
     if (!activeConvObj || activeConvObj.type !== 'group') return;
     try {
@@ -976,6 +1038,14 @@ export default function Chat() {
     }
     return null;
   }, [activeMessages, user?._id]);
+
+  const pinnedMessage = useMemo(() => {
+    for (let i = activeMessages.length - 1; i >= 0; i--) {
+      const m = activeMessages[i];
+      if (m.isPinned && !m.isDeletedForEveryone) return m;
+    }
+    return null;
+  }, [activeMessages]);
 
   // Theme tokens (Handcrafted Obsidian Dark & Warm Neutral Light)
   const bgCanvas = darkMode ? 'bg-[#0B0E14] text-zinc-100' : 'bg-[#F7F8FA] text-zinc-900';
@@ -1547,7 +1617,7 @@ export default function Chat() {
                     ) : isDirectOnline ? (
                       'Online'
                     ) : (
-                      'Offline'
+                      formatLastSeen(activeDirectFriend?.lastSeen)
                     )}
                   </p>
                 </div>
@@ -1608,6 +1678,28 @@ export default function Chat() {
                 </button>
               </div>
             </header>
+
+            {/* Pinned Message Banner */}
+            {pinnedMessage && (
+              <div
+                className={`flex shrink-0 items-center justify-between gap-2 border-b px-3 sm:px-5 py-2 text-xs ${bgSurface} ${borderCol}`}
+              >
+                <div className="flex min-w-0 items-center gap-2">
+                  <Pin className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                  <span className="truncate font-medium">
+                    {getMessageDisplayText(pinnedMessage) || pinnedMessage.fileName || 'Pinned attachment'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => handleTogglePin(pinnedMessage._id)}
+                  className={`shrink-0 rounded p-1 text-[11px] ${mutedText} ${hoverItem}`}
+                  title="Unpin message"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
 
             {/* In-Chat Search Bar */}
             {showInChatSearch && (
@@ -1814,6 +1906,22 @@ export default function Chat() {
                                 title="Reply"
                               >
                                 <Reply className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setForwardingMsg(msg)}
+                                className={`rounded p-1 ${hoverItem}`}
+                                title="Forward"
+                              >
+                                <Forward className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleTogglePin(msg._id)}
+                                className={`rounded p-1 ${msg.isPinned ? 'text-emerald-400' : ''} ${hoverItem}`}
+                                title={msg.isPinned ? 'Unpin' : 'Pin'}
+                              >
+                                <Pin className="h-3.5 w-3.5" />
                               </button>
                               {isOwn && msg.messageType === 'TEXT' && (
                                 <button
@@ -2274,6 +2382,19 @@ export default function Chat() {
 
       <MediaLightbox media={lightboxMedia} onClose={() => setLightboxMedia(null)} />
 
+      <ForwardMessageModal
+        isOpen={Boolean(forwardingMsg)}
+        darkMode={darkMode}
+        previewText={
+          forwardingMsg
+            ? getMessageDisplayText(forwardingMsg) || forwardingMsg.fileName || 'Attachment'
+            : ''
+        }
+        conversations={conversations}
+        onClose={() => setForwardingMsg(null)}
+        onForward={handleForwardMessage}
+      />
+
       {/* Mobile / Touch Message Action Sheet (React, Reply, Copy, Edit, Delete) */}
       <AnimatePresence>
         {actionSheetMsg && (
@@ -2321,6 +2442,30 @@ export default function Chat() {
                 >
                   <Reply className="h-4 w-4 text-emerald-400" />
                   <span>Reply</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setForwardingMsg(actionSheetMsg);
+                    setActionSheetMsg(null);
+                  }}
+                  className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium ${hoverItem}`}
+                >
+                  <Forward className="h-4 w-4 text-emerald-400" />
+                  <span>Forward</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleTogglePin(actionSheetMsg._id);
+                    setActionSheetMsg(null);
+                  }}
+                  className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium ${hoverItem}`}
+                >
+                  <Pin className="h-4 w-4 text-amber-400" />
+                  <span>{actionSheetMsg.isPinned ? 'Unpin message' : 'Pin message'}</span>
                 </button>
 
                 {getMessageDisplayText(actionSheetMsg) && (

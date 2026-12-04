@@ -9,6 +9,7 @@ const Login = lazy(() => import("@/pages/Login"));
 const Register = lazy(() => import("@/pages/Register"));
 const VerifyEmail = lazy(() => import("@/pages/VerifyEmail"));
 const GoogleAuthCallback = lazy(() => import("@/pages/GoogleAuthCallback"));
+const JoinInvite = lazy(() => import("@/pages/JoinInvite"));
 const Chat = lazy(() => import("@/pages/Chat"));
 
 const PageLoader = () => (
@@ -45,6 +46,14 @@ export const router = createBrowserRouter([
       {
         path: "/auth/google/callback",
         element: withSuspense(<GoogleAuthCallback />),
+      },
+      {
+        path: "/join/:inviteCode",
+        element: withSuspense(<JoinInvite mode="group" />),
+      },
+      {
+        path: "/u/:username",
+        element: withSuspense(<JoinInvite mode="profile" />),
       },
       {
         path: "/chat",
