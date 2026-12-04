@@ -57,6 +57,7 @@ import {
   setOnlineUsers,
   setUserTyping,
   upsertConversation,
+  updateConversationPreview,
   removeConversation,
   markAsRead,
 } from '../store/slices/chatSlice';
@@ -77,6 +78,7 @@ import ProfileSettingsModal from '../components/chat/ProfileSettingsModal';
 import ChatInfoDrawer from '../components/chat/ChatInfoDrawer';
 import UserAvatar from '../components/ui/UserAvatar';
 import { playMessageSound, showBrowserNotification } from '../lib/notifications';
+import { compressImageIfNeeded } from '../lib/imageCompress';
 import {
   computeSafetyNumber,
   decryptText,
@@ -378,7 +380,21 @@ export default function Chat() {
         dispatch(fetchMessages({ key: convId, conversationId: convId }));
       }
 
-      dispatch(fetchConversations());
+      const isViewingThisChat = Boolean(
+        convId && (convId === activeMessageKey || senderId === activeConversation)
+      );
+
+      if (convId && conversations.some((c) => c._id === convId)) {
+        dispatch(
+          updateConversationPreview({
+            conversationId: convId,
+            message: msg,
+            incrementUnread: !isViewingThisChat && senderId !== user?._id,
+          })
+        );
+      } else {
+        dispatch(fetchConversations());
+      }
 
       if (senderId && senderId !== user?._id) {
         playMessageSound();
@@ -399,7 +415,7 @@ export default function Chat() {
         showBrowserNotification(senderLabel, notifBody);
       }
 
-      if (convId && (convId === activeMessageKey || senderId === activeConversation) && senderId !== user?._id) {
+      if (isViewingThisChat && convId && senderId !== user?._id) {
         socket.emit('message-read', { conversationId: convId });
       }
     };
@@ -494,7 +510,15 @@ export default function Chat() {
       dispatch(fetchConversations());
     };
 
-    const handleConnect = () => setIsSocketOffline(false);
+    const handleConnect = () => {
+      setIsSocketOffline(false);
+      // Re-sync conversations and active chat on reconnect / PWA resume
+      dispatch(fetchConversations());
+      if (activeConvObj?._id) {
+        socket.emit('join-conversation', { conversationId: activeConvObj._id });
+        dispatch(fetchMessages({ key: activeConvObj._id, conversationId: activeConvObj._id, page: 1 }));
+      }
+    };
     const handleDisconnect = () => setIsSocketOffline(true);
 
     socket.on('connect', handleConnect);
@@ -542,7 +566,7 @@ export default function Chat() {
       socket.off('friend-request-rejected', handleFriendListChanged);
       socket.off('friend-removed', handleFriendListChanged);
     };
-  }, [activeConversation, activeMessageKey, dispatch, socket, user?._id]);
+  }, [activeConvObj?._id, activeConversation, activeMessageKey, conversations, dispatch, socket, user?._id]);
 
   const activeTypingInfo = useMemo(() => {
     const entry = typingUsers[activeMessageKey] || (activeDirectFriend ? typingUsers[activeDirectFriend._id] : undefined);
@@ -788,8 +812,16 @@ export default function Chat() {
         );
         dispatch(setActiveConversation({ id: saved.conversationId, type: 'direct' }));
         socket?.emit('join-conversation', { conversationId: saved.conversationId });
+        dispatch(fetchConversations());
+      } else if (saved.conversationId) {
+        dispatch(
+          updateConversationPreview({
+            conversationId: saved.conversationId,
+            message: { ...saved, decryptedContent: rawText },
+            incrementUnread: false,
+          })
+        );
       }
-      dispatch(fetchConversations());
     } catch {
       dispatch(markMessageFailed({ tempId, key: activeMessageKey }));
       toast.error('Failed to send message');
@@ -803,13 +835,14 @@ export default function Chat() {
     setUploadProgress(0);
 
     try {
+      const processedFile = await compressImageIfNeeded(file);
       const formData = new FormData();
-      formData.append('file', file);
+      formData.append('file', processedFile);
 
       let msgType: 'IMAGE' | 'VIDEO' | 'AUDIO' | 'FILE' = 'FILE';
-      if (file.type.startsWith('image/')) msgType = 'IMAGE';
-      else if (file.type.startsWith('video/')) msgType = 'VIDEO';
-      else if (file.type.startsWith('audio/')) msgType = 'AUDIO';
+      if (processedFile.type.startsWith('image/')) msgType = 'IMAGE';
+      else if (processedFile.type.startsWith('video/')) msgType = 'VIDEO';
+      else if (processedFile.type.startsWith('audio/')) msgType = 'AUDIO';
 
       formData.append('messageType', msgType);
       if (activeConvObj?._id) formData.append('conversationId', activeConvObj._id);
@@ -1891,6 +1924,7 @@ export default function Chat() {
                                   <img
                                     src={msg.fileUrl}
                                     alt={msg.fileName || 'Image'}
+                                    loading="lazy"
                                     onClick={() =>
                                       setLightboxMedia({
                                         url: msg.fileUrl!,

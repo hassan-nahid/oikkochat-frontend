@@ -1,12 +1,25 @@
-import MainLayout from "@/layouts/MainLayout";
-import Home from "@/pages/Home";
-import Login from "@/pages/Login";
-import Register from "@/pages/Register";
-import VerifyEmail from "@/pages/VerifyEmail";
-import GoogleAuthCallback from "@/pages/GoogleAuthCallback";
-import Chat from "@/pages/Chat";
-import ProtectedRoute from "@/components/ProtectedRoute";
+/* eslint-disable react-refresh/only-export-components */
+import { lazy, Suspense } from "react";
 import { createBrowserRouter } from "react-router";
+import MainLayout from "@/layouts/MainLayout";
+import ProtectedRoute from "@/components/ProtectedRoute";
+
+const Home = lazy(() => import("@/pages/Home"));
+const Login = lazy(() => import("@/pages/Login"));
+const Register = lazy(() => import("@/pages/Register"));
+const VerifyEmail = lazy(() => import("@/pages/VerifyEmail"));
+const GoogleAuthCallback = lazy(() => import("@/pages/GoogleAuthCallback"));
+const Chat = lazy(() => import("@/pages/Chat"));
+
+const PageLoader = () => (
+  <div className="flex min-h-[60vh] items-center justify-center bg-[#0B0E14]">
+    <div className="h-7 w-7 animate-spin rounded-full border-2 border-zinc-800 border-t-emerald-500" />
+  </div>
+);
+
+const withSuspense = (element: React.ReactNode) => (
+  <Suspense fallback={<PageLoader />}>{element}</Suspense>
+);
 
 export const router = createBrowserRouter([
   {
@@ -15,29 +28,29 @@ export const router = createBrowserRouter([
     children: [
       {
         path: "/",
-        element: <Home />,
+        element: withSuspense(<Home />),
       },
       {
         path: "/login",
-        element: <Login />,
+        element: withSuspense(<Login />),
       },
       {
         path: "/register",
-        element: <Register />,
+        element: withSuspense(<Register />),
       },
       {
         path: "/verify-email",
-        element: <VerifyEmail />,
+        element: withSuspense(<VerifyEmail />),
       },
       {
         path: "/auth/google/callback",
-        element: <GoogleAuthCallback />,
+        element: withSuspense(<GoogleAuthCallback />),
       },
       {
         path: "/chat",
         element: (
           <ProtectedRoute>
-            <Chat />
+            {withSuspense(<Chat />)}
           </ProtectedRoute>
         ),
       },

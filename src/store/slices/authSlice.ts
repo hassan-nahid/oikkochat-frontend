@@ -38,9 +38,12 @@ export const login = createAsyncThunk(
   async (credentials: { email: string; password: string }, { rejectWithValue }) => {
     try {
       const response = await api.post('/auth/login', credentials);
-      const { accessToken, user } = response.data.data;
-      
+      const { accessToken, refreshToken, user } = response.data.data;
+
       localStorage.setItem('accessToken', accessToken);
+      if (refreshToken) {
+        localStorage.setItem('refreshToken', refreshToken);
+      }
       localStorage.setItem('user', JSON.stringify(user));
       
       // Initialize socket connection
@@ -57,17 +60,19 @@ export const login = createAsyncThunk(
 
 export const logout = createAsyncThunk(
   'auth/logout',
-  async (_, { rejectWithValue }) => {
+  async () => {
     try {
       await api.post('/auth/logout');
+    } catch {
+      // Clear local session even if server is unreachable
+    } finally {
       localStorage.removeItem('accessToken');
+      localStorage.removeItem('refreshToken');
       localStorage.removeItem('user');
+      localStorage.removeItem('oikko_cached_conversations');
       disconnectSocket();
-      return null;
-    } catch (error: unknown) {
-      const err = error as { response?: { data?: { message?: string } } };
-      return rejectWithValue(err.response?.data?.message || 'Logout failed');
     }
+    return null;
   }
 );
 

@@ -4,8 +4,29 @@ import type { PayloadAction } from '@reduxjs/toolkit';
 import api from '../../config/api';
 import type { ChatState, IConversation, IMessage } from '../../types';
 
+const CONVERSATIONS_CACHE_KEY = 'oikko_cached_conversations';
+
+function loadCachedConversations(): IConversation[] {
+  try {
+    const raw = localStorage.getItem(CONVERSATIONS_CACHE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveCachedConversations(conversations: IConversation[]) {
+  try {
+    localStorage.setItem(CONVERSATIONS_CACHE_KEY, JSON.stringify(conversations.slice(0, 40)));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
 const initialState: ChatState = {
-  conversations: [],
+  conversations: loadCachedConversations(),
   messages: {},
   activeConversation: null,
   activeConversationType: 'direct',
@@ -134,6 +155,33 @@ const chatSlice = createSlice({
       } else {
         state.conversations.unshift(action.payload);
       }
+      saveCachedConversations(state.conversations);
+    },
+    updateConversationPreview: (
+      state,
+      action: PayloadAction<{
+        conversationId: string;
+        message: IMessage;
+        incrementUnread?: boolean;
+      }>
+    ) => {
+      const { conversationId, message, incrementUnread } = action.payload;
+      const idx = state.conversations.findIndex((c) => c._id === conversationId);
+      if (idx === -1) return;
+
+      const conv = state.conversations[idx];
+      conv.lastMessage = message;
+      conv.lastMessageAt = message.createdAt || new Date().toISOString();
+      if (incrementUnread) {
+        conv.unreadCount = (conv.unreadCount || 0) + 1;
+      }
+
+      // Move updated conversation to the top of the list
+      if (idx > 0) {
+        state.conversations.splice(idx, 1);
+        state.conversations.unshift(conv);
+      }
+      saveCachedConversations(state.conversations);
     },
     removeConversation: (state, action: PayloadAction<string>) => {
       state.conversations = state.conversations.filter((c) => c._id !== action.payload);
@@ -277,6 +325,7 @@ const chatSlice = createSlice({
       .addCase(fetchConversations.fulfilled, (state, action) => {
         state.loading = false;
         state.conversations = action.payload || [];
+        saveCachedConversations(state.conversations);
       })
       .addCase(fetchConversations.rejected, (state, action) => {
         state.loading = false;
@@ -307,6 +356,7 @@ const chatSlice = createSlice({
 export const {
   setActiveConversation,
   upsertConversation,
+  updateConversationPreview,
   removeConversation,
   addOptimisticMessage,
   reconcileMessage,

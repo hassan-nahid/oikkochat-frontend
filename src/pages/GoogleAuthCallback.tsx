@@ -24,6 +24,10 @@ export default function GoogleAuthCallback() {
           hashParams.get('accessToken') ||
           searchParams.get('accessToken') ||
           localStorage.getItem('accessToken');
+        const refreshToken =
+          hashParams.get('refreshToken') ||
+          searchParams.get('refreshToken') ||
+          localStorage.getItem('refreshToken');
         const redirectTarget =
           hashParams.get('redirect') || searchParams.get('redirect') || 'chat';
         const errorParam = searchParams.get('error') || hashParams.get('error');
@@ -35,6 +39,9 @@ export default function GoogleAuthCallback() {
         }
 
         localStorage.setItem('accessToken', accessToken);
+        if (refreshToken) {
+          localStorage.setItem('refreshToken', refreshToken);
+        }
 
         const result = await dispatch(getMe());
 

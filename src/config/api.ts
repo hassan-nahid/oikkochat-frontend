@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { getSocket, initializeSocket } from './socket';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api/v1';
 
@@ -9,6 +10,51 @@ export const api = axios.create({
     'Content-Type': 'application/json',
   },
 });
+
+let refreshPromise: Promise<string | null> | null = null;
+
+/**
+ * Refresh access token using either httpOnly cookie or localStorage refreshToken (critical for mobile PWAs where 3rd-party cookies are blocked).
+ * Deduplicates concurrent refresh calls and updates the live Socket.IO token automatically.
+ */
+export async function refreshAccessToken(): Promise<string | null> {
+  if (refreshPromise) return refreshPromise;
+
+  refreshPromise = (async () => {
+    try {
+      const storedRefreshToken = localStorage.getItem('refreshToken');
+      const response = await axios.post(
+        `${API_BASE_URL}/auth/refresh-token`,
+        storedRefreshToken ? { refreshToken: storedRefreshToken } : {},
+        { withCredentials: true }
+      );
+
+      const newAccessToken: string | undefined = response.data?.data?.accessToken;
+      if (!newAccessToken) return null;
+
+      localStorage.setItem('accessToken', newAccessToken);
+
+      const existingSocket = getSocket();
+      if (existingSocket) {
+        existingSocket.auth = { token: newAccessToken };
+        if (!existingSocket.connected) {
+          existingSocket.connect();
+        }
+      } else {
+        const s = initializeSocket(newAccessToken);
+        s.connect();
+      }
+
+      return newAccessToken;
+    } catch {
+      return null;
+    } finally {
+      refreshPromise = null;
+    }
+  })();
+
+  return refreshPromise;
+}
 
 // Request interceptor to add auth token
 api.interceptors.request.use(
@@ -22,32 +68,25 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Response interceptor for token refresh
+// Response interceptor for automatic token refresh
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
 
-    if (error.response?.status === 401 && !originalRequest._retry) {
+    if (error.response?.status === 401 && originalRequest && !originalRequest._retry) {
       originalRequest._retry = true;
 
-      try {
-        const response = await axios.post(
-          `${API_BASE_URL}/auth/refresh-token`,
-          {},
-          { withCredentials: true }
-        );
-
-        const { accessToken } = response.data.data;
-        localStorage.setItem('accessToken', accessToken);
-        originalRequest.headers.Authorization = `Bearer ${accessToken}`;
+      const newAccessToken = await refreshAccessToken();
+      if (newAccessToken) {
+        originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
         return api(originalRequest);
-      } catch (refreshError) {
-        localStorage.removeItem('accessToken');
-        localStorage.removeItem('user');
-        window.location.href = '/login';
-        return Promise.reject(refreshError);
       }
+
+      localStorage.removeItem('accessToken');
+      localStorage.removeItem('refreshToken');
+      localStorage.removeItem('user');
+      window.location.href = '/login';
     }
 
     return Promise.reject(error);
