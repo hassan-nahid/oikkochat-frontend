@@ -173,6 +173,7 @@ export default function Chat() {
   const [editingMessage, setEditingMessage] = useState<IMessage | null>(null);
   const [reactionMenuMsgId, setReactionMenuMsgId] = useState<string | null>(null);
   const [actionSheetMsg, setActionSheetMsg] = useState<IMessage | null>(null);
+  const [isRecordingVoice, setIsRecordingVoice] = useState(false);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [isUploading, setIsUploading] = useState(false);
@@ -2099,7 +2100,7 @@ export default function Chat() {
             {/* Composer */}
             <form
               onSubmit={handleSendMessage}
-              className={`flex shrink-0 items-center gap-2 border-t px-3 sm:px-4 py-2.5 ${bgSurface} ${borderCol}`}
+              className={`flex shrink-0 items-center gap-2 border-t px-2.5 sm:px-4 py-2.5 ${bgSurface} ${borderCol}`}
             >
               <input
                 ref={fileInputRef}
@@ -2112,27 +2113,31 @@ export default function Chat() {
                 }}
               />
 
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition ${mutedText} ${hoverItem}`}
-                title="Attach file, photo, or video"
-              >
-                <Paperclip className="h-4.5 w-4.5" />
-              </button>
+              {!isRecordingVoice && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition ${mutedText} ${hoverItem}`}
+                    title="Attach file, photo, or video"
+                  >
+                    <Paperclip className="h-4.5 w-4.5" />
+                  </button>
 
-              <input
-                type="text"
-                value={messageInput}
-                onChange={(e) => handleInputChange(e.target.value)}
-                onPaste={handlePaste}
-                placeholder={
-                  isE2eeActiveForChat ? 'Write an encrypted message...' : 'Write a message...'
-                }
-                className={`flex-1 rounded-xl border px-3.5 py-2 text-sm outline-none focus:border-emerald-500 ${inputBg}`}
-              />
+                  <input
+                    type="text"
+                    value={messageInput}
+                    onChange={(e) => handleInputChange(e.target.value)}
+                    onPaste={handlePaste}
+                    placeholder={
+                      isE2eeActiveForChat ? 'Write an encrypted message...' : 'Write a message...'
+                    }
+                    className={`min-w-0 flex-1 rounded-xl border px-3.5 py-2 text-sm outline-none focus:border-emerald-500 ${inputBg}`}
+                  />
+                </>
+              )}
 
-              {messageInput.trim() ? (
+              {messageInput.trim() && !isRecordingVoice ? (
                 <button
                   type="submit"
                   className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white transition hover:bg-emerald-500"
@@ -2143,6 +2148,7 @@ export default function Chat() {
               ) : (
                 <VoiceRecorder
                   onSendVoice={(audioFile, dur) => uploadAttachment(audioFile, '', dur)}
+                  onRecordingChange={setIsRecordingVoice}
                 />
               )}
             </form>
