@@ -5,6 +5,7 @@ import { Mail, Lock, User, AtSign, Loader2, ArrowRight, ShieldCheck } from 'luci
 import { toast } from 'sonner';
 import { useAppDispatch, useAppSelector } from '../hooks/useRedux';
 import { register, clearError } from '../store/slices/authSlice';
+import { API_BASE_URL } from '../config/api';
 import BrandLogo from '../components/ui/BrandLogo';
 import { Capacitor } from '@capacitor/core';
 import { Browser } from '@capacitor/browser';
@@ -21,7 +22,7 @@ export default function Register() {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const { loading, error } = useAppSelector((state) => state.auth);
-  const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api/v1';
+  const apiBaseUrl = API_BASE_URL;
 
   const handleGoogleSignup = async () => {
     if (Capacitor.isNativePlatform()) {
