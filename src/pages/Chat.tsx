@@ -2028,7 +2028,6 @@ export default function Chat() {
         onCreateGroup={() => setShowCreateGroup(true)}
         onOpenKeys={() => setE2eeModalMode(cloudKeyBackup ? 'restore' : 'backup')}
         onOpenProfile={() => setShowProfileSettings(true)}
-        onGoHome={() => navigate('/')}
         onStartAudioCall={
           !isActiveGroup && activeDirectFriend
             ? () => videoCall.callPeer(activeDirectFriend._id, false, activeDirectFriend.name)

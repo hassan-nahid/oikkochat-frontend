@@ -18,7 +18,7 @@ interface CommandPaletteProps {
   onCreateGroup: () => void;
   onOpenKeys: () => void;
   onOpenProfile: () => void;
-  onGoHome: () => void;
+  onGoHome?: () => void;
   onStartAudioCall?: () => void;
   onStartVideoCall?: () => void;
 }
@@ -74,7 +74,9 @@ export default function CommandPalette({
         : []),
       { id: 'act-keys', label: 'Encryption keys & PIN backup', hint: 'Security', icon: 'keys', run: onOpenKeys },
       { id: 'act-profile', label: 'Profile & theme settings', hint: 'Settings', icon: 'profile', run: onOpenProfile },
-      { id: 'act-home', label: 'Back to landing page', hint: 'Go', icon: 'home', run: onGoHome },
+      ...(onGoHome
+        ? [{ id: 'act-home', label: 'All conversations', hint: 'Go', icon: 'home' as const, run: onGoHome }]
+        : []),
     ];
 
     const all = [...chatEntries, ...actions];
