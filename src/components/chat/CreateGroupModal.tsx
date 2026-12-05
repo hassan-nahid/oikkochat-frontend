@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { Check, Lock, Users, X } from 'lucide-react';
+import { Check, Users } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '../../config/api';
 import UserAvatar from '../ui/UserAvatar';
+import GlassModal from '../ui/GlassModal';
 import type { IConversation, IEncryptedGroupKeyEntry, IUser } from '../../types';
 import {
   generateGroupKey,
@@ -107,124 +108,107 @@ export default function CreateGroupModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-xs p-4">
-      <div className="w-full max-w-md overflow-hidden rounded-2xl border border-zinc-800 bg-[#131720] text-zinc-100 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-zinc-800 px-5 py-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
-              <Users className="h-4.5 w-4.5" />
-            </div>
-            <div>
-              <h3 className="text-sm font-semibold">New Group Chat</h3>
-              <p className="flex items-center gap-1 text-[11px] text-emerald-400">
-                <Lock className="h-3 w-3" /> End-to-End Encrypted
+    <GlassModal
+      open={isOpen}
+      onClose={onClose}
+      title="New Group Chat"
+      subtitle="End-to-end encrypted for every member"
+      icon={<Users className="h-5 w-5" />}
+    >
+      <form onSubmit={handleSubmit} className="space-y-4 p-5">
+        <div className="space-y-1.5">
+          <label className="text-xs font-bold text-[#8895a1]">Group Name</label>
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="e.g. Product Launch Team"
+            maxLength={100}
+            className="w-full rounded-2xl border border-white/[0.09] bg-white/[0.045] px-4 py-3 text-sm text-[#eef3f6] placeholder-[#8895a1] outline-none focus:border-[var(--ac)]/45"
+            autoFocus
+          />
+        </div>
+
+        <div className="space-y-1.5">
+          <label className="text-xs font-bold text-[#8895a1]">Description (optional)</label>
+          <input
+            type="text"
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="What is this group about?"
+            maxLength={200}
+            className="w-full rounded-2xl border border-white/[0.09] bg-white/[0.045] px-4 py-3 text-sm text-[#eef3f6] placeholder-[#8895a1] outline-none focus:border-[var(--ac)]/45"
+          />
+        </div>
+
+        <div className="space-y-2">
+          <label className="text-xs font-bold text-[#8895a1]">
+            Select Members ({selectedIds.length})
+          </label>
+          <div className="max-h-52 space-y-1 overflow-y-auto rounded-2xl border border-white/[0.08] bg-white/[0.03] p-2">
+            {friends.length === 0 ? (
+              <p className="py-6 text-center text-xs text-[#8895a1]">
+                Add friends first to create a group
               </p>
-            </div>
+            ) : (
+              friends.map((friend) => {
+                const selected = selectedIds.includes(friend._id);
+                return (
+                  <button
+                    key={friend._id}
+                    type="button"
+                    onClick={() => toggleMember(friend._id)}
+                    className={`flex w-full cursor-pointer items-center justify-between rounded-xl px-2.5 py-2 text-left transition ${
+                      selected
+                        ? 'oikko-row-active text-[#eef3f6]'
+                        : 'text-[#eef3f6]/85 hover:bg-white/[0.05]'
+                    }`}
+                  >
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <UserAvatar
+                        src={friend.picture}
+                        name={friend.name}
+                        className="h-9 w-9"
+                        textClassName="text-xs"
+                      />
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-bold">{friend.name}</p>
+                        <p className="truncate text-[11px] text-[#8895a1]">@{friend.username}</p>
+                      </div>
+                    </div>
+                    <span
+                      className={`grid h-5 w-5 place-items-center rounded-md border ${
+                        selected
+                          ? 'border-[var(--ac)] bg-[var(--ac)] text-[#03140d]'
+                          : 'border-white/20'
+                      }`}
+                    >
+                      {selected && <Check className="h-3.5 w-3.5" strokeWidth={3} />}
+                    </span>
+                  </button>
+                );
+              })
+            )}
           </div>
+        </div>
+
+        <div className="flex justify-end gap-2 pt-1">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100"
+            className="oikko-btn-ghost cursor-pointer rounded-2xl px-4 py-2.5 text-xs"
           >
-            <X className="h-4 w-4" />
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={loading || !name.trim() || selectedIds.length === 0}
+            className="oikko-btn-primary cursor-pointer rounded-2xl px-5 py-2.5 text-xs disabled:opacity-40"
+          >
+            {loading ? 'Creating…' : 'Create Group'}
           </button>
         </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4 p-5">
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-zinc-300">Group Name</label>
-            <input
-              type="text"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Product Launch Team"
-              maxLength={100}
-              className="w-full rounded-xl border border-zinc-700 bg-[#0B0E14] px-3.5 py-2.5 text-sm text-zinc-100 placeholder-zinc-500 outline-none focus:border-emerald-500"
-              autoFocus
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <label className="text-xs font-medium text-zinc-300">Description (optional)</label>
-            <input
-              type="text"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="What is this group about?"
-              maxLength={200}
-              className="w-full rounded-xl border border-zinc-700 bg-[#0B0E14] px-3.5 py-2 text-sm text-zinc-100 placeholder-zinc-500 outline-none focus:border-emerald-500"
-            />
-          </div>
-
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="text-xs font-medium text-zinc-300">
-                Select Members ({selectedIds.length})
-              </label>
-            </div>
-            <div className="max-h-52 space-y-1 overflow-y-auto rounded-xl border border-zinc-800 bg-[#0B0E14] p-2">
-              {friends.length === 0 ? (
-                <p className="py-6 text-center text-xs text-zinc-500">
-                  Add friends first to create a group
-                </p>
-              ) : (
-                friends.map((friend) => {
-                  const selected = selectedIds.includes(friend._id);
-                  return (
-                    <button
-                      key={friend._id}
-                      type="button"
-                      onClick={() => toggleMember(friend._id)}
-                      className={`flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left transition ${
-                        selected ? 'bg-emerald-500/15 text-emerald-300' : 'hover:bg-zinc-800/70 text-zinc-200'
-                      }`}
-                    >
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <UserAvatar
-                          src={friend.picture}
-                          name={friend.name}
-                          className="h-8 w-8"
-                          textClassName="text-[11px]"
-                        />
-                        <div className="min-w-0">
-                          <p className="truncate text-xs font-medium">{friend.name}</p>
-                          <p className="truncate text-[11px] text-zinc-500">@{friend.username}</p>
-                        </div>
-                      </div>
-                      <span
-                        className={`flex h-5 w-5 items-center justify-center rounded-md border ${
-                          selected
-                            ? 'border-emerald-500 bg-emerald-500 text-white'
-                            : 'border-zinc-700'
-                        }`}
-                      >
-                        {selected && <Check className="h-3.5 w-3.5" />}
-                      </span>
-                    </button>
-                  );
-                })
-              )}
-            </div>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-1">
-            <button
-              type="button"
-              onClick={onClose}
-              className="rounded-xl border border-zinc-700 px-4 py-2 text-xs font-medium text-zinc-300 hover:bg-zinc-800"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={loading || !name.trim() || selectedIds.length === 0}
-              className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-40"
-            >
-              {loading ? 'Creating...' : 'Create Group'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+      </form>
+    </GlassModal>
   );
 }
