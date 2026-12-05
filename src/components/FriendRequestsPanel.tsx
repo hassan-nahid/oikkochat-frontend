@@ -1,3 +1,4 @@
+import type { FC } from 'react';
 import { Check, X, Users, Clock } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAppDispatch, useAppSelector } from '../hooks/useRedux';
@@ -13,7 +14,7 @@ interface FriendRequestsPanelProps {
   darkMode?: boolean;
 }
 
-export const FriendRequestsPanel = (_props: FriendRequestsPanelProps) => {
+export const FriendRequestsPanel: FC<FriendRequestsPanelProps> = () => {
   const dispatch = useAppDispatch();
   const { friendRequests, loading } = useAppSelector((state) => state.friends);
 
