@@ -12,6 +12,7 @@ import {
   Volume2,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { Capacitor } from '@capacitor/core';
 import api from '../../config/api';
 import { useAppDispatch, useAppSelector } from '../../hooks/useRedux';
 import { setUser } from '../../store/slices/authSlice';
@@ -228,7 +229,10 @@ export default function ProfileSettingsModal({
                 <button
                   type="button"
                   onClick={() => {
-                    const link = `${window.location.origin}/u/${user.username}`;
+                    const publicOrigin = Capacitor.isNativePlatform()
+                      ? 'https://oikkochat.vercel.app'
+                      : window.location.origin;
+                    const link = `${publicOrigin}/u/${user.username}`;
                     navigator.clipboard?.writeText(link);
                     toast.success('Profile invite link copied!');
                   }}

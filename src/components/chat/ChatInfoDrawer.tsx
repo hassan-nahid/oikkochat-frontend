@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { Capacitor } from '@capacitor/core';
 import api from '../../config/api';
 import type { IConversation, IMessage, IUser } from '../../types';
 import UserAvatar from '../ui/UserAvatar';
@@ -198,7 +199,10 @@ export default function ChatInfoDrawer({
       const res = await api.post(`/conversation/group/${activeConvObj._id}/invite-code`);
       const code = res.data?.data?.inviteCode;
       if (code) {
-        const url = `${window.location.origin}/join/${code}`;
+        const publicOrigin = Capacitor.isNativePlatform()
+          ? 'https://oikkochat.vercel.app'
+          : window.location.origin;
+        const url = `${publicOrigin}/join/${code}`;
         await navigator.clipboard.writeText(url);
         toast.success('Group invite link copied!');
       }
