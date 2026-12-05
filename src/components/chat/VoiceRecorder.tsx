@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Mic, Send, Trash2 } from 'lucide-react';
+import { Mic, Send, X } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface VoiceRecorderProps {
@@ -21,11 +21,15 @@ export default function VoiceRecorder({
 }: VoiceRecorderProps) {
   const [isRecording, setIsRecording] = useState(false);
   const [elapsed, setElapsed] = useState(0);
+  const [waveHeights, setWaveHeights] = useState<number[]>(() =>
+    Array.from({ length: 24 }, () => 10)
+  );
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
   const timerRef = useRef<number | null>(null);
+  const waveRef = useRef<number | null>(null);
   const elapsedRef = useRef(0);
   const cancelledRef = useRef(false);
 
@@ -33,6 +37,10 @@ export default function VoiceRecorder({
     if (timerRef.current) {
       window.clearInterval(timerRef.current);
       timerRef.current = null;
+    }
+    if (waveRef.current) {
+      window.clearInterval(waveRef.current);
+      waveRef.current = null;
     }
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
@@ -49,6 +57,7 @@ export default function VoiceRecorder({
   useEffect(() => {
     return () => {
       if (timerRef.current) window.clearInterval(timerRef.current);
+      if (waveRef.current) window.clearInterval(waveRef.current);
       if (streamRef.current) {
         streamRef.current.getTracks().forEach((t) => t.stop());
       }
@@ -99,6 +108,10 @@ export default function VoiceRecorder({
         elapsedRef.current += 1;
         setElapsed(elapsedRef.current);
       }, 1000);
+
+      waveRef.current = window.setInterval(() => {
+        setWaveHeights(Array.from({ length: 24 }, () => Math.round(5 + Math.random() * 22)));
+      }, 120);
     } catch {
       toast.error('Microphone permission denied');
       cleanup();
@@ -123,38 +136,42 @@ export default function VoiceRecorder({
 
   if (isRecording) {
     return (
-      <div className="flex w-full min-w-0 items-center justify-between gap-2 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-red-500" />
-          <span className="text-sm font-semibold text-emerald-400 tabular-nums">
-            {formatTimer(elapsed)}
-          </span>
-          <span className="hidden xs:inline truncate text-xs text-zinc-400">
-            Recording voice...
-          </span>
+      <div className="flex w-full min-w-0 items-center gap-2.5 pl-1">
+        <button
+          type="button"
+          onClick={cancelRecording}
+          className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-[14px] text-[#8895a1] transition hover:bg-[#ff6b7d]/15 hover:text-[#ff6b7d]"
+          title="Cancel recording"
+          aria-label="Cancel recording"
+        >
+          <X className="h-5 w-5" />
+        </button>
+
+        <span className="h-2.5 w-2.5 shrink-0 animate-pulse rounded-full bg-[#ff6b7d]" />
+
+        <span className="shrink-0 font-mono text-sm font-extrabold text-[#eef3f6] tabular-nums">
+          {formatTimer(elapsed)}
+        </span>
+
+        <div className="flex h-7 min-w-0 flex-1 items-center gap-[3px] overflow-hidden">
+          {waveHeights.map((h, i) => (
+            <span
+              key={i}
+              className="w-[3px] flex-1 rounded-full bg-[var(--ac)] transition-[height] duration-100"
+              style={{ height: `${h}px` }}
+            />
+          ))}
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
-          <button
-            type="button"
-            onClick={cancelRecording}
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-red-500/30 bg-red-500/10 text-red-400 transition active:scale-95 hover:bg-red-500/20"
-            title="Cancel recording"
-            aria-label="Cancel recording"
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={stopAndSend}
-            className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 text-xs font-semibold text-white shadow-sm transition active:scale-95 hover:bg-emerald-500"
-            title="Send voice note"
-            aria-label="Send voice note"
-          >
-            <Send className="h-3.5 w-3.5" />
-            <span>Send</span>
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={stopAndSend}
+          className="oikko-btn-primary grid h-[44px] w-[44px] shrink-0 cursor-pointer place-items-center rounded-[16px] active:scale-95"
+          title="Send voice note"
+          aria-label="Send voice note"
+        >
+          <Send className="h-4.5 w-4.5" />
+        </button>
       </div>
     );
   }
@@ -164,7 +181,7 @@ export default function VoiceRecorder({
       type="button"
       onClick={startRecording}
       disabled={disabled}
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-zinc-400 transition hover:bg-zinc-800/80 hover:text-emerald-400 disabled:opacity-40"
+      className="grid h-[44px] w-[44px] shrink-0 cursor-pointer place-items-center rounded-[16px] bg-white/[0.08] text-[#eef3f6] transition hover:bg-white/[0.14] disabled:opacity-40"
       title="Record voice note"
       aria-label="Record voice note"
     >
