@@ -4,9 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Optional GitHub Release tag (e.g. v1.0.0) to publish public APK'
+        description: 'GitHub Release tag (e.g. v2.0.1)'
         required: false
-        default: 'v1.0.0'
+        default: 'v2.0.1'
+      release_notes:
+        description: 'Custom release notes (optional — leave blank for default)'
+        required: false
+        default: ''
   push:
     tags:
       - 'v*'
@@ -159,15 +163,8 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
-          name: Oikko.me Android ${{ github.event.inputs.release_tag || github.ref_name }}
-          body: |
-            ## Oikko.me Android App
-            - End-to-end encrypted direct & group messaging (ECDH P-256 + AES-256-GCM)
-            - HD peer-to-peer audio & video calls with Cloudflare global relay
-            - Voice notes, media sharing, per-chat themes & wallpapers
-            - Native Firebase FCM push notifications
-
-            Download **`Oikko-me.apk`** below and install on Android.
+          name: Oikko.me ${{ github.event.inputs.release_tag || github.ref_name }}
+          body: ${{ github.event.inputs.release_notes != '' && github.event.inputs.release_notes || format('## Oikko.me {0} — Android\n\nMessages that stay only yours.\n\n### Highlights\n- **Private & Encrypted Messaging** — Direct and group chats protected with end-to-end encryption.\n- **HD Audio & Video Calls** — Crisp voice and video calls with instant full-screen incoming call alerts.\n- **Voice Notes & Media Sharing** — Send voice messages, photos, videos, and documents effortlessly.\n- **Custom Chat Themes & Wallpapers** — Personalize each conversation with its own accent color and background.\n- **Native Android Experience** — Fast launch, custom app icon, dark splash screen, and real-time push notifications.\n\n### How to Install\n1. Download **`Oikko-me.apk`** from the **Assets** section below and install on Android.\n2. *(For full-screen incoming calls over home/lock screen)* Enable **Appear on top** and **Full screen notifications** under *Settings → Apps → Oikko.me*.', github.event.inputs.release_tag || github.ref_name) }}
           files: Oikko-me.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
