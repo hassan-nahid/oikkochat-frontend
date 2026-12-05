@@ -1,23 +1,39 @@
-import { StrictMode } from 'react'
-import { createRoot } from 'react-dom/client'
-import './index.css'
-import { RouterProvider } from 'react-router/dom'
-import { router } from './routes/routes.tsx'
-import { Provider } from 'react-redux'
-import { store } from './store'
-import { Toaster } from 'sonner'
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import './index.css';
+import { RouterProvider } from 'react-router/dom';
+import { router } from './routes/routes.tsx';
+import { Provider } from 'react-redux';
+import { store } from './store';
+import { Toaster } from 'sonner';
+import { AccentThemeProvider } from './context/AccentThemeContext';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Provider store={store}>
-      <RouterProvider router={router} />
-      <Toaster position="top-right" richColors />
+      <AccentThemeProvider>
+        <RouterProvider router={router} />
+        <Toaster
+          position="top-right"
+          theme="dark"
+          richColors
+          toastOptions={{
+            style: {
+              background: 'rgba(12, 19, 25, 0.92)',
+              border: '1px solid rgba(255, 255, 255, 0.09)',
+              backdropFilter: 'blur(20px)',
+              color: '#eef3f6',
+              borderRadius: '16px',
+            },
+          }}
+        />
+      </AccentThemeProvider>
     </Provider>
-  </StrictMode>,
-)
+  </StrictMode>
+);
 
 if ('serviceWorker' in navigator && import.meta.env.PROD) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/sw.js').catch(() => undefined)
-  })
+    navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+  });
 }
