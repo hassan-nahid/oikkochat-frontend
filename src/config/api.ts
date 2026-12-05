@@ -1,8 +1,12 @@
 import axios, { AxiosError } from 'axios';
 import { getSocket, initializeSocket } from './socket';
 
+const DEFAULT_API_BASE = import.meta.env.PROD
+  ? 'https://oikkochat-backend.onrender.com/api/v1'
+  : 'http://localhost:5000/api/v1';
+
 function normalizeApiBaseUrl(raw?: string): string {
-  const cleaned = (raw || 'http://localhost:5000/api/v1').trim().replace(/\/+$/, '');
+  const cleaned = (raw || DEFAULT_API_BASE).trim().replace(/\/+$/, '');
   return cleaned.endsWith('/api/v1') ? cleaned : `${cleaned}/api/v1`;
 }
 
