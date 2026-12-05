@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Download, X } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
 import BrandLogo from './ui/BrandLogo';
 
 interface BeforeInstallPromptEvent extends Event {
@@ -34,7 +35,7 @@ export default function InstallPwaBanner() {
     };
   }, []);
 
-  if (!deferredPrompt || dismissed) return null;
+  if (Capacitor.isNativePlatform() || !deferredPrompt || dismissed) return null;
 
   const handleInstall = async () => {
     await deferredPrompt.prompt();

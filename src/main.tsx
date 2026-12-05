@@ -7,6 +7,7 @@ import { Provider } from 'react-redux';
 import { store } from './store';
 import { Toaster } from 'sonner';
 import { AccentThemeProvider } from './context/AccentThemeContext';
+import { Capacitor } from '@capacitor/core';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
@@ -32,7 +33,7 @@ createRoot(document.getElementById('root')!).render(
   </StrictMode>
 );
 
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
+if ('serviceWorker' in navigator && import.meta.env.PROD && !Capacitor.isNativePlatform()) {
   window.addEventListener('load', () => {
     navigator.serviceWorker.register('/sw.js').catch(() => undefined);
   });
