@@ -29,7 +29,7 @@ const App = () => {
     void StatusBar.setBackgroundColor({ color: '#05070a' }).catch(() => undefined);
     void StatusBar.setStyle({ style: Style.Dark }).catch(() => undefined);
 
-    const listenerPromise = CapApp.addListener('appUrlOpen', async ({ url }) => {
+    const handleIncomingUrl = async (url?: string | null) => {
       if (!url) return;
 
       // Native Android CallStyle Answer / Decline / Open deep links
@@ -79,6 +79,15 @@ const App = () => {
       } catch {
         toast.error('Google sign-in failed');
       }
+    };
+
+    // Handle cold-start deep links (e.g. Answer/Decline tapped when app was completely killed)
+    void CapApp.getLaunchUrl()
+      .then((res) => handleIncomingUrl(res?.url))
+      .catch(() => undefined);
+
+    const listenerPromise = CapApp.addListener('appUrlOpen', ({ url }) => {
+      void handleIncomingUrl(url);
     });
 
     return () => {

@@ -79,12 +79,6 @@ export const useVideoCall = (socket: Socket | null) => {
 
   const { user } = useAppSelector((state) => state.auth);
 
-  // Outgoing dial ringback tone (Web Audio API — zero missing mp3 files)
-  useEffect(() => {
-    if (!isCalling || callAccepted) return;
-    return startOutgoingRingtone();
-  }, [isCalling, callAccepted]);
-
   // Incoming call melodic ringtone + vibration + background notification
   useEffect(() => {
     if (!callUser?.isReceivingCall || callAccepted) return;
@@ -130,6 +124,24 @@ export const useVideoCall = (socket: Socket | null) => {
     setCallDuration(0);
     setIsScreenSharing(false);
   }, []);
+
+  // Outgoing dial ringback tone + 45s auto-timeout if unanswered
+  useEffect(() => {
+    if (!isCalling || callAccepted) return;
+    const stopRing = startOutgoingRingtone();
+    const timeoutId = window.setTimeout(() => {
+      toast.info('No answer');
+      const targetId = activePeerIdRef.current;
+      if (socket && targetId) {
+        socket.emit('end-call', { to: targetId });
+      }
+      resetCallState();
+    }, 45_000);
+    return () => {
+      stopRing();
+      window.clearTimeout(timeoutId);
+    };
+  }, [isCalling, callAccepted, resetCallState, socket]);
 
   const leaveCall = useCallback(
     (emitEndEvent = true) => {
