@@ -1,6 +1,7 @@
 /* eslint-disable react-refresh/only-export-components */
 import { lazy, Suspense } from 'react';
-import { createBrowserRouter } from 'react-router';
+import { createBrowserRouter, Navigate } from 'react-router';
+import { Capacitor } from '@capacitor/core';
 import MainLayout from '@/layouts/MainLayout';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import GuestRoute from '@/components/GuestRoute';
@@ -30,7 +31,11 @@ export const router = createBrowserRouter([
     children: [
       {
         path: '/',
-        element: <GuestRoute>{withSuspense(<Home />)}</GuestRoute>,
+        element: (
+          <GuestRoute>
+            {Capacitor.isNativePlatform() ? <Navigate to="/login" replace /> : withSuspense(<Home />)}
+          </GuestRoute>
+        ),
       },
       {
         path: '/login',
