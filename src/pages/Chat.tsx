@@ -1129,6 +1129,33 @@ export default function Chat() {
     sidebarTab,
   ]);
 
+  // Seed a single guarded history entry on /chat mount
+  useEffect(() => {
+    window.history.pushState({ oikkoChatGuard: true }, '', '/chat');
+  }, []);
+
+  // Browser / PWA History Guard: prevent Back button from jumping back to Google OAuth or /login
+  useEffect(() => {
+    const handlePopState = () => {
+      if (lightboxMedia) {
+        setLightboxMedia(null);
+      } else if (actionSheetMsg) {
+        setActionSheetMsg(null);
+      } else if (showInfoDrawer) {
+        setShowInfoDrawer(false);
+      } else if (activeConversation) {
+        dispatch(setActiveConversation(null));
+      } else if (sidebarTab !== 'chats') {
+        setSidebarTab('chats');
+      }
+      // Keep the user inside /chat instead of backing out to accounts.google.com or /login
+      window.history.pushState({ oikkoChatGuard: true }, '', '/chat');
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [actionSheetMsg, activeConversation, dispatch, lightboxMedia, showInfoDrawer, sidebarTab]);
+
   const handleLogout = async () => {
     await dispatch(logout());
     navigate('/login');

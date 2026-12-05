@@ -54,9 +54,9 @@ export default function GoogleAuthCallback() {
             socket.connect();
           }
 
-          window.history.replaceState(null, '', '/auth/google/callback');
-          toast.success('Signed in with Google');
           const safePath = redirectTarget.startsWith('/') ? redirectTarget : `/${redirectTarget}`;
+          window.history.replaceState({ oikkoChatGuard: true }, '', safePath);
+          toast.success('Signed in with Google');
           navigate(safePath, { replace: true });
         } else {
           localStorage.removeItem('accessToken');
