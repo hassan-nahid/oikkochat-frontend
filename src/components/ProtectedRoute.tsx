@@ -7,8 +7,11 @@ interface ProtectedRouteProps {
 
 export default function ProtectedRoute({ children }: ProtectedRouteProps) {
   const { isAuthenticated } = useAppSelector((state) => state.auth);
+  const hasStoredSession = Boolean(
+    localStorage.getItem('accessToken') || localStorage.getItem('refreshToken')
+  );
 
-  if (!isAuthenticated) {
+  if (!isAuthenticated && !hasStoredSession) {
     return <Navigate to="/login" replace />;
   }
 
