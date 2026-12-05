@@ -1,4 +1,4 @@
-import axios from 'axios';
+import axios, { AxiosError } from 'axios';
 import { getSocket, initializeSocket } from './socket';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api/v1';
@@ -11,28 +11,67 @@ export const api = axios.create({
   },
 });
 
-let refreshPromise: Promise<string | null> | null = null;
+export interface RefreshResult {
+  accessToken: string | null;
+  authInvalid: boolean;
+}
+
+let refreshPromise: Promise<RefreshResult> | null = null;
 
 /**
- * Refresh access token using either httpOnly cookie or localStorage refreshToken (critical for mobile PWAs where 3rd-party cookies are blocked).
- * Deduplicates concurrent refresh calls and updates the live Socket.IO token automatically.
+ * Decode JWT exp claim (without verifying signature) to proactively refresh before expiry.
  */
-export async function refreshAccessToken(): Promise<string | null> {
+export function isTokenExpiringSoon(token: string | null, bufferSeconds = 120): boolean {
+  if (!token) return true;
+  try {
+    const parts = token.split('.');
+    if (parts.length !== 3) return true;
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const payload = JSON.parse(atob(base64)) as { exp?: number };
+    if (!payload.exp) return false;
+    return Date.now() / 1000 >= payload.exp - bufferSeconds;
+  } catch {
+    return false;
+  }
+}
+
+function clearLocalSessionAndRedirect() {
+  localStorage.removeItem('accessToken');
+  localStorage.removeItem('refreshToken');
+  localStorage.removeItem('user');
+  if (window.location.pathname !== '/login') {
+    window.location.replace('/login');
+  }
+}
+
+/**
+ * Refresh access token using either httpOnly cookie or localStorage refreshToken
+ * (critical for mobile PWAs & Capacitor WebViews where 3rd-party cookies are blocked).
+ * Persists rotated refreshToken, deduplicates concurrent calls, and NEVER logs out on transient network/5xx errors.
+ */
+export async function refreshAccessTokenDetailed(): Promise<RefreshResult> {
   if (refreshPromise) return refreshPromise;
 
-  refreshPromise = (async () => {
+  refreshPromise = (async (): Promise<RefreshResult> => {
     try {
       const storedRefreshToken = localStorage.getItem('refreshToken');
       const response = await axios.post(
         `${API_BASE_URL}/auth/refresh-token`,
         storedRefreshToken ? { refreshToken: storedRefreshToken } : {},
-        { withCredentials: true }
+        { withCredentials: true, timeout: 15000 }
       );
 
       const newAccessToken: string | undefined = response.data?.data?.accessToken;
-      if (!newAccessToken) return null;
+      const newRefreshToken: string | undefined = response.data?.data?.refreshToken;
+
+      if (!newAccessToken) {
+        return { accessToken: null, authInvalid: false };
+      }
 
       localStorage.setItem('accessToken', newAccessToken);
+      if (newRefreshToken) {
+        localStorage.setItem('refreshToken', newRefreshToken);
+      }
 
       const existingSocket = getSocket();
       if (existingSocket) {
@@ -45,9 +84,13 @@ export async function refreshAccessToken(): Promise<string | null> {
         s.connect();
       }
 
-      return newAccessToken;
-    } catch {
-      return null;
+      return { accessToken: newAccessToken, authInvalid: false };
+    } catch (err) {
+      const axiosErr = err as AxiosError;
+      const status = axiosErr.response?.status;
+      // Only treat explicit 400/401/403 from the refresh endpoint as an expired/revoked session
+      const authInvalid = status === 400 || status === 401 || status === 403;
+      return { accessToken: null, authInvalid };
     } finally {
       refreshPromise = null;
     }
@@ -56,7 +99,28 @@ export async function refreshAccessToken(): Promise<string | null> {
   return refreshPromise;
 }
 
-// Request interceptor to add auth token
+export async function refreshAccessToken(): Promise<string | null> {
+  const result = await refreshAccessTokenDetailed();
+  return result.accessToken;
+}
+
+export async function ensureFreshAccessToken(): Promise<string | null> {
+  const current = localStorage.getItem('accessToken');
+  if (current && !isTokenExpiringSoon(current)) {
+    return current;
+  }
+  const hasRefresh = Boolean(localStorage.getItem('refreshToken'));
+  if (!current && !hasRefresh) return null;
+
+  const { accessToken, authInvalid } = await refreshAccessTokenDetailed();
+  if (authInvalid) {
+    clearLocalSessionAndRedirect();
+    return null;
+  }
+  return accessToken || current;
+}
+
+// Request interceptor to attach fresh access token
 api.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('accessToken');
@@ -68,7 +132,7 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Response interceptor for automatic token refresh
+// Response interceptor for automatic token refresh without false logouts on offline/cold-start
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
@@ -77,16 +141,15 @@ api.interceptors.response.use(
     if (error.response?.status === 401 && originalRequest && !originalRequest._retry) {
       originalRequest._retry = true;
 
-      const newAccessToken = await refreshAccessToken();
-      if (newAccessToken) {
-        originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
+      const { accessToken, authInvalid } = await refreshAccessTokenDetailed();
+      if (accessToken) {
+        originalRequest.headers.Authorization = `Bearer ${accessToken}`;
         return api(originalRequest);
       }
 
-      localStorage.removeItem('accessToken');
-      localStorage.removeItem('refreshToken');
-      localStorage.removeItem('user');
-      window.location.href = '/login';
+      if (authInvalid) {
+        clearLocalSessionAndRedirect();
+      }
     }
 
     return Promise.reject(error);
