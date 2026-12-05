@@ -158,13 +158,40 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      - name: Prepare release notes
+        if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.release_tag != ''
+        env:
+          TAG: ${{ github.event.inputs.release_tag || github.ref_name }}
+          CUSTOM_NOTES: ${{ github.event.inputs.release_notes }}
+        run: |
+          if [ -n "$CUSTOM_NOTES" ]; then
+            printf '%s\n' "$CUSTOM_NOTES" > release_notes.md
+          else
+            cat << EOF > release_notes.md
+          ## Oikko.me ${TAG} — Android
+
+          Messages that stay only yours.
+
+          ### Highlights
+          - **Private & Encrypted Messaging** — Direct and group chats protected with end-to-end encryption.
+          - **HD Audio & Video Calls** — Crisp voice and video calls with instant full-screen incoming call alerts.
+          - **Voice Notes & Media Sharing** — Send voice messages, photos, videos, and documents effortlessly.
+          - **Custom Chat Themes & Wallpapers** — Personalize each conversation with its own accent color and background.
+          - **Native Android Experience** — Fast launch, custom app icon, dark splash screen, and real-time push notifications.
+
+          ### How to Install
+          1. Download **\`Oikko-me.apk\`** from the **Assets** section below and install on Android.
+          2. *(For full-screen incoming calls over home/lock screen)* Enable **Appear on top** and **Full screen notifications** under *Settings → Apps → Oikko.me*.
+          EOF
+          fi
+
       - name: Publish GitHub Release with Oikko-me.apk
         if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.release_tag != ''
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
           name: Oikko.me ${{ github.event.inputs.release_tag || github.ref_name }}
-          body: ${{ github.event.inputs.release_notes != '' && github.event.inputs.release_notes || format('## Oikko.me {0} — Android\n\nMessages that stay only yours.\n\n### Highlights\n- **Private & Encrypted Messaging** — Direct and group chats protected with end-to-end encryption.\n- **HD Audio & Video Calls** — Crisp voice and video calls with instant full-screen incoming call alerts.\n- **Voice Notes & Media Sharing** — Send voice messages, photos, videos, and documents effortlessly.\n- **Custom Chat Themes & Wallpapers** — Personalize each conversation with its own accent color and background.\n- **Native Android Experience** — Fast launch, custom app icon, dark splash screen, and real-time push notifications.\n\n### How to Install\n1. Download **`Oikko-me.apk`** from the **Assets** section below and install on Android.\n2. *(For full-screen incoming calls over home/lock screen)* Enable **Appear on top** and **Full screen notifications** under *Settings → Apps → Oikko.me*.', github.event.inputs.release_tag || github.ref_name) }}
+          body_path: release_notes.md
           files: Oikko-me.apk
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
