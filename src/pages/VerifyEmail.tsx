@@ -72,7 +72,7 @@ export default function VerifyEmail() {
     setError('');
     try {
       await api.post('/otp/verify', { email, otp: otpValue });
-      setSuccess('Email verified! Redirecting to login...');
+      setSuccess('Email verified! Redirecting to login…');
       toast.success('Email verified');
       window.setTimeout(() => {
         navigate('/login', { state: { message: 'Email verified! You can now sign in.' } });
@@ -102,31 +102,36 @@ export default function VerifyEmail() {
   };
 
   return (
-    <div className="relative flex min-h-[calc(100vh-4rem)] items-center justify-center bg-[#0B0E14] px-4 py-12 text-zinc-100">
+    <div className="flex min-h-[calc(100vh-5rem)] items-center justify-center px-4 py-12">
       <motion.div
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.4 }}
-        className="w-full max-w-md rounded-2xl border border-white/[0.09] bg-[#131720] p-8 shadow-2xl"
+        transition={{ duration: 0.35 }}
+        className="oikko-glass w-full max-w-[440px] rounded-[30px] p-8"
       >
         <div className="text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-400">
+          <div
+            className="mx-auto grid h-12 w-12 place-items-center rounded-2xl text-[var(--ac)]"
+            style={{ background: 'color-mix(in srgb, var(--ac) 12%, transparent)' }}
+          >
             <ShieldCheck className="h-6 w-6" />
           </div>
-          <h1 className="mt-4 text-2xl font-bold tracking-tight text-white">Verify your email</h1>
-          <p className="mt-1.5 text-xs text-zinc-400">
-            We sent a 6-digit code to <span className="font-medium text-zinc-200">{email}</span>
+          <h1 className="mt-4 text-2xl font-extrabold tracking-[-0.03em] text-[#eef3f6]">
+            Verify your email
+          </h1>
+          <p className="mt-1.5 text-sm text-[#8895a1]">
+            We sent a 6-digit code to <span className="font-semibold text-[#eef3f6]">{email}</span>
           </p>
         </div>
 
         {error && (
-          <div className="mt-5 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-center text-xs text-red-300">
+          <div className="mt-5 rounded-2xl border border-[#ff6b7d]/30 bg-[#ff6b7d]/10 px-4 py-3 text-center text-xs font-medium text-[#ff6b7d]">
             {error}
           </div>
         )}
 
         {success && (
-          <div className="mt-5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-center text-xs text-emerald-300">
+          <div className="mt-5 rounded-2xl border border-[var(--ac)]/30 bg-[var(--ac)]/10 px-4 py-3 text-center text-xs font-medium text-[var(--ac)]">
             {success}
           </div>
         )}
@@ -143,7 +148,7 @@ export default function VerifyEmail() {
                 value={digit}
                 onChange={(e) => handleChange(idx, e.target.value)}
                 onKeyDown={(e) => handleKeyDown(idx, e)}
-                className="h-12 w-11 rounded-xl border border-white/[0.12] bg-[#0B0E14] text-center text-lg font-bold text-white outline-none transition focus:border-emerald-500 tabular-nums"
+                className="h-12 w-11 rounded-2xl border border-white/[0.12] bg-white/[0.05] text-center text-lg font-extrabold text-[#eef3f6] outline-none transition focus:border-[var(--ac)] tabular-nums"
               />
             ))}
           </div>
@@ -151,12 +156,12 @@ export default function VerifyEmail() {
           <button
             type="submit"
             disabled={loading}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+            className="oikko-btn-primary flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl py-3.5 text-sm disabled:opacity-50"
           >
             {loading ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" />
-                <span>Verifying...</span>
+                <span>Verifying…</span>
               </>
             ) : (
               <span>Verify Email</span>
@@ -164,15 +169,15 @@ export default function VerifyEmail() {
           </button>
         </form>
 
-        <div className="mt-6 text-center text-xs text-zinc-400">
+        <div className="mt-6 text-center text-xs text-[#8895a1]">
           Didn&apos;t receive the code?{' '}
           <button
             type="button"
             onClick={handleResend}
             disabled={resendLoading || countdown > 0}
-            className="font-semibold text-emerald-400 hover:text-emerald-300 disabled:opacity-50"
+            className="cursor-pointer font-bold text-[var(--ac)] hover:underline disabled:opacity-50"
           >
-            {countdown > 0 ? `Resend in ${countdown}s` : resendLoading ? 'Sending...' : 'Resend'}
+            {countdown > 0 ? `Resend in ${countdown}s` : resendLoading ? 'Sending…' : 'Resend'}
           </button>
         </div>
       </motion.div>
