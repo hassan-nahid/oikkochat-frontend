@@ -5,6 +5,7 @@ import { Mail, Lock, Loader2, CheckCircle2, ArrowRight, ShieldCheck } from 'luci
 import { toast } from 'sonner';
 import { useAppDispatch, useAppSelector } from '../hooks/useRedux';
 import { login, clearError } from '../store/slices/authSlice';
+import BrandLogo from '../components/ui/BrandLogo';
 
 export default function Login() {
   const [formData, setFormData] = useState({
@@ -51,55 +52,44 @@ export default function Login() {
   };
 
   return (
-    <div className="relative flex min-h-[calc(100vh-4rem)] items-center justify-center overflow-hidden bg-[#0B0E14] px-4 py-12 text-zinc-100">
-      <div
-        className="pointer-events-none absolute inset-0 opacity-[0.14]"
-        style={{
-          backgroundImage: 'radial-gradient(rgba(255,255,255,0.22) 1px, transparent 1px)',
-          backgroundSize: '28px 28px',
-        }}
-      />
-      <div className="pointer-events-none absolute left-1/2 top-1/3 h-72 w-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-emerald-500/10 blur-[100px]" />
-
+    <div className="flex min-h-[calc(100vh-5rem)] items-center justify-center px-4 py-12">
       <motion.div
-        initial={{ opacity: 0, y: 18 }}
+        initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        className="relative z-10 w-full max-w-md"
+        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+        className="w-full max-w-[440px]"
       >
-        <div className="rounded-2xl border border-white/[0.09] bg-[#131720] p-7 sm:p-9 shadow-2xl">
-          <div className="text-center">
-            <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-600 text-base font-bold text-white">
-              O
-            </div>
-            <h1 className="mt-4 text-2xl font-bold tracking-tight text-white">
-              Sign in to Oikko.me
+        <div className="oikko-glass rounded-[30px] p-7 sm:p-9">
+          <div className="flex flex-col items-center text-center">
+            <BrandLogo compact size="lg" />
+            <h1 className="mt-4 text-[26px] font-extrabold tracking-[-0.03em] text-[#eef3f6]">
+              Welcome back
             </h1>
-            <p className="mt-1.5 text-xs text-zinc-400">
-              End-to-end encrypted messaging across all your devices
+            <p className="mt-1 text-sm text-[#8895a1]">
+              Sign in to your encrypted Oikko.me workspace
             </p>
           </div>
 
           {successMessage && (
-            <div className="mt-5 flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-300">
+            <div className="mt-5 flex items-center gap-2 rounded-2xl border border-[var(--ac)]/30 bg-[var(--ac)]/10 px-4 py-3 text-xs font-medium text-[var(--ac)]">
               <CheckCircle2 className="h-4 w-4 shrink-0" />
               <span>{successMessage}</span>
             </div>
           )}
 
           {(error || oauthError) && (
-            <div className="mt-5 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2.5 text-xs text-red-300">
+            <div className="mt-5 rounded-2xl border border-[#ff6b7d]/30 bg-[#ff6b7d]/10 px-4 py-3 text-xs font-medium text-[#ff6b7d]">
               {error || oauthError}
             </div>
           )}
 
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
             <div className="space-y-1.5">
-              <label htmlFor="email" className="block text-xs font-medium text-zinc-300">
+              <label htmlFor="email" className="block text-xs font-bold text-[#8895a1]">
                 Email Address
               </label>
-              <div className="relative">
-                <Mail className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-zinc-500" />
+              <div className="flex items-center gap-2.5 rounded-2xl border border-white/[0.09] bg-white/[0.045] px-3.5 focus-within:border-[var(--ac)]/45">
+                <Mail className="h-4 w-4 shrink-0 text-[#8895a1]" />
                 <input
                   id="email"
                   name="email"
@@ -108,17 +98,17 @@ export default function Login() {
                   value={formData.email}
                   onChange={handleChange}
                   placeholder="you@example.com"
-                  className="w-full rounded-xl border border-white/[0.09] bg-[#0B0E14] py-2.5 pl-10 pr-3.5 text-sm text-zinc-100 placeholder-zinc-500 outline-none transition focus:border-emerald-500"
+                  className="w-full bg-transparent py-3 text-sm text-[#eef3f6] placeholder-[#8895a1]/70 outline-none"
                 />
               </div>
             </div>
 
             <div className="space-y-1.5">
-              <label htmlFor="password" className="block text-xs font-medium text-zinc-300">
+              <label htmlFor="password" className="block text-xs font-bold text-[#8895a1]">
                 Password
               </label>
-              <div className="relative">
-                <Lock className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-zinc-500" />
+              <div className="flex items-center gap-2.5 rounded-2xl border border-white/[0.09] bg-white/[0.045] px-3.5 focus-within:border-[var(--ac)]/45">
+                <Lock className="h-4 w-4 shrink-0 text-[#8895a1]" />
                 <input
                   id="password"
                   name="password"
@@ -127,7 +117,7 @@ export default function Login() {
                   value={formData.password}
                   onChange={handleChange}
                   placeholder="••••••••"
-                  className="w-full rounded-xl border border-white/[0.09] bg-[#0B0E14] py-2.5 pl-10 pr-3.5 text-sm text-zinc-100 placeholder-zinc-500 outline-none transition focus:border-emerald-500"
+                  className="w-full bg-transparent py-3 text-sm text-[#eef3f6] placeholder-[#8895a1]/70 outline-none"
                 />
               </div>
             </div>
@@ -135,12 +125,12 @@ export default function Login() {
             <button
               type="submit"
               disabled={loading}
-              className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
+              className="oikko-btn-primary mt-2 flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl py-3.5 text-sm disabled:opacity-50"
             >
               {loading ? (
                 <>
                   <Loader2 className="h-4 w-4 animate-spin" />
-                  <span>Signing in...</span>
+                  <span>Signing in…</span>
                 </>
               ) : (
                 <>
@@ -153,7 +143,7 @@ export default function Login() {
 
           <div className="my-5 flex items-center gap-3">
             <div className="h-px flex-1 bg-white/[0.08]" />
-            <span className="text-[11px] font-medium uppercase tracking-wider text-zinc-500">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#8895a1]">
               or
             </span>
             <div className="h-px flex-1 bg-white/[0.08]" />
@@ -162,7 +152,7 @@ export default function Login() {
           <button
             type="button"
             onClick={handleGoogleLogin}
-            className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-white/[0.1] bg-[#0B0E14] py-2.5 text-sm font-medium text-zinc-100 transition hover:border-white/25 hover:bg-white/[0.04]"
+            className="oikko-btn-ghost flex w-full cursor-pointer items-center justify-center gap-2.5 rounded-2xl py-3 text-sm"
           >
             <svg className="h-4.5 w-4.5" viewBox="0 0 24 24" aria-hidden="true">
               <path
@@ -185,14 +175,14 @@ export default function Login() {
             <span>Continue with Google</span>
           </button>
 
-          <div className="mt-6 flex items-center justify-center gap-1.5 text-[11px] text-zinc-500">
-            <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
+          <div className="mt-6 flex items-center justify-center gap-1.5 text-[11px] font-semibold text-[#8895a1]">
+            <ShieldCheck className="h-3.5 w-3.5 text-[var(--ac)]" />
             <span>Protected by Web Crypto E2EE</span>
           </div>
 
-          <p className="mt-5 border-t border-white/[0.07] pt-5 text-center text-xs text-zinc-400">
+          <p className="mt-5 border-t border-white/[0.08] pt-5 text-center text-xs text-[#8895a1]">
             Don&apos;t have an account?{' '}
-            <Link to="/register" className="font-semibold text-emerald-400 hover:text-emerald-300">
+            <Link to="/register" className="font-bold text-[var(--ac)] hover:underline">
               Create account
             </Link>
           </p>
