@@ -1,10 +1,18 @@
-name: Build Oikko.me Android APK
+name: Build & Publish Oikko.me Android APK
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional GitHub Release tag (e.g. v1.0.0) to publish public APK'
+        required: false
+        default: 'v1.0.0'
   push:
     tags:
       - 'v*'
+
+permissions:
+  contents: write
 
 jobs:
   build-android-apk:
@@ -79,10 +87,31 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug
 
+      - name: Prepare clean APK filename
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk Oikko-me.apk
+
       - name: Upload Oikko.me APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: Oikko-me-Android-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: Oikko-me.apk
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish GitHub Release with Oikko-me.apk
+        if: startsWith(github.ref, 'refs/tags/v') || github.event.inputs.release_tag != ''
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          name: Oikko.me Android ${{ github.event.inputs.release_tag || github.ref_name }}
+          body: |
+            ## Oikko.me Android App
+            - End-to-end encrypted direct & group messaging (ECDH P-256 + AES-256-GCM)
+            - HD peer-to-peer audio & video calls with Cloudflare global relay
+            - Voice notes, media sharing, per-chat themes & wallpapers
+            - Native Firebase FCM push notifications
+
+            Download **`Oikko-me.apk`** below and install on Android.
+          files: Oikko-me.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
