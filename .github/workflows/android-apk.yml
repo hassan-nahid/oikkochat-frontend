@@ -77,6 +77,16 @@ jobs:
           mkdir -p android/app/src/main/java/me/oikko/app
           cp native/android/OikkoMessagingService.java android/app/src/main/java/me/oikko/app/OikkoMessagingService.java
 
+          # Add firebase-messaging compile dependency to :app so OikkoMessagingService compiles cleanly
+          python3 -c '
+          p = "android/app/build.gradle"
+          s = open(p).read()
+          dep = "    implementation \"com.google.firebase:firebase-messaging:24.1.0\""
+          if "com.google.firebase:firebase-messaging" not in s:
+              s = s.replace("dependencies {", "dependencies {\n" + dep, 1)
+              open(p, "w").write(s)
+          '
+
           python3 -c '
           p = "android/app/src/main/AndroidManifest.xml"
           s = open(p).read()
