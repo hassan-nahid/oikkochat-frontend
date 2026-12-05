@@ -69,7 +69,12 @@ import TypingIndicatorPill from '../components/chat/TypingIndicatorPill';
 import ChatComposerBar from '../components/chat/ChatComposerBar';
 import UserAvatar from '../components/ui/UserAvatar';
 import { useAccentTheme } from '../context/AccentThemeContext';
-import { playMessageSound, showBrowserNotification } from '../lib/notifications';
+import {
+  isBrowserNotifEnabled,
+  playMessageSound,
+  showBrowserNotification,
+  subscribeToWebPush,
+} from '../lib/notifications';
 import { compressImageIfNeeded } from '../lib/imageCompress';
 import {
   computeSafetyNumber,
@@ -284,11 +289,20 @@ export default function Chat() {
     };
   }, [user?._id]);
 
-  // Initial data load
+  // Initial data load + automatic Web Push subscription sync
   useEffect(() => {
     dispatch(fetchConversations());
     dispatch(getMe());
     dispatch(getOnlineFriends());
+
+    if (
+      typeof window !== 'undefined' &&
+      'Notification' in window &&
+      Notification.permission === 'granted' &&
+      isBrowserNotifEnabled()
+    ) {
+      void subscribeToWebPush(api);
+    }
   }, [dispatch]);
 
   // Helper: derive AES key for current active conversation (direct or group)
@@ -1088,7 +1102,12 @@ export default function Chat() {
       >
         <ChatSidebarHeader
           pendingRequestsCount={friendRequests.received.length}
-          onGoHome={() => navigate('/')}
+          onGoHome={() => {
+            setSidebarTab('chats');
+            setChatFilter('all');
+            setSearchQuery('');
+            dispatch(setActiveConversation(null));
+          }}
           onOpenRequests={() => setSidebarTab(sidebarTab === 'requests' ? 'chats' : 'requests')}
           onCreateGroup={() => setShowCreateGroup(true)}
           onAddFriends={() => setShowAddFriend(true)}
