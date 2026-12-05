@@ -85,6 +85,8 @@ import ChatSidebarHeader from '../components/chat/ChatSidebarHeader';
 import ChatFilterChips from '../components/chat/ChatFilterChips';
 import ConversationRow from '../components/chat/ConversationRow';
 import SidebarUserFooter from '../components/chat/SidebarUserFooter';
+import ChatConversationHeader from '../components/chat/ChatConversationHeader';
+import { HoverReactionBar, MobileMessageActionSheet } from '../components/chat/MessageActionBar';
 import UserAvatar from '../components/ui/UserAvatar';
 import { playMessageSound, showBrowserNotification } from '../lib/notifications';
 import { compressImageIfNeeded } from '../lib/imageCompress';
@@ -1363,146 +1365,56 @@ export default function Chat() {
             )}
 
             {/* Chat Header */}
-            <header
-              className={`flex shrink-0 items-center justify-between gap-2 border-b px-2.5 sm:px-5 py-2.5 sm:py-3 ${bgSurface} ${borderCol}`}
-            >
-              <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-                <button
-                  type="button"
-                  onClick={() => dispatch(setActiveConversation(null))}
-                  className={`md:hidden shrink-0 rounded-lg p-1.5 ${hoverItem}`}
-                  aria-label="Back to chats"
-                >
-                  <ArrowLeft className="h-5 w-5" />
-                </button>
-
-                <div className="relative shrink-0">
-                  {isActiveGroup ? (
-                    <div className="flex h-9 w-9 sm:h-10 sm:w-10 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-500">
-                      <Users className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
-                    </div>
-                  ) : (
-                    <UserAvatar
-                      src={activeDirectFriend?.picture}
-                      name={activeDirectFriend?.name}
-                      className="h-9 w-9 sm:h-10 sm:w-10"
-                      textClassName="text-xs"
-                    />
-                  )}
-                  {!isActiveGroup && isDirectOnline && (
-                    <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#131720] bg-emerald-500" />
-                  )}
-                </div>
-
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5">
-                    <h2 className="truncate text-sm font-semibold">
-                      {isActiveGroup
-                        ? activeConvObj?.name || 'Group'
-                        : activeDirectFriend?.name || 'Chat'}
-                    </h2>
-                    {isE2eeActiveForChat && (
-                      <span
-                        className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-medium text-emerald-500"
-                        title="End-to-End Encrypted"
-                      >
-                        <Lock className="h-2.5 w-2.5" />
-                        <span className="hidden sm:inline">E2EE</span>
-                      </span>
-                    )}
-                  </div>
-                  <p className={`truncate text-[11px] sm:text-xs ${mutedText}`}>
-                    {activeTypingInfo ? (
-                      <span className="inline-flex items-center gap-1.5 text-emerald-400 font-medium">
-                        <span className="flex items-center gap-0.5">
-                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-bounce [animation-delay:-0.3s]" />
-                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-bounce [animation-delay:-0.15s]" />
-                          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-bounce" />
-                        </span>
-                        <span className="truncate">{activeTypingInfo}</span>
-                      </span>
-                    ) : isActiveGroup ? (
-                      `${activeConvObj?.participants.length || 0} members`
-                    ) : isDirectOnline ? (
-                      'Online'
-                    ) : (
-                      formatLastSeen(activeDirectFriend?.lastSeen)
-                    )}
-                  </p>
-                </div>
-              </div>
-
-              {/* Header Actions */}
-              <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
-                {!isActiveGroup && activeDirectFriend && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        videoCall.callPeer(activeDirectFriend._id, false, activeDirectFriend.name)
-                      }
-                      className={`flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl transition ${mutedText} ${hoverItem}`}
-                      title="Audio call"
-                    >
-                      <Phone className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        videoCall.callPeer(activeDirectFriend._id, true, activeDirectFriend.name)
-                      }
-                      className={`flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl transition ${mutedText} ${hoverItem}`}
-                      title="Video call"
-                    >
-                      <Video className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
-                    </button>
-                  </>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowInChatSearch((v) => !v);
-                    if (showInChatSearch) setInChatQuery('');
-                  }}
-                  className={`hidden sm:flex h-9 w-9 items-center justify-center rounded-xl transition ${
-                    showInChatSearch
-                      ? 'bg-emerald-500/15 text-emerald-500'
-                      : `${mutedText} ${hoverItem}`
-                  }`}
-                  title="Search in conversation"
-                >
-                  <Search className="h-4.5 w-4.5" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setShowInfoDrawer((v) => !v)}
-                  className={`flex h-8 w-8 sm:h-9 sm:w-9 items-center justify-center rounded-xl transition ${
-                    showInfoDrawer ? 'bg-emerald-500/15 text-emerald-500' : `${mutedText} ${hoverItem}`
-                  }`}
-                  title="Chat info & encryption"
-                >
-                  <Info className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
-                </button>
-              </div>
-            </header>
+            <ChatConversationHeader
+              title={
+                isActiveGroup
+                  ? activeConvObj?.name || 'Group'
+                  : activeDirectFriend?.name || 'Chat'
+              }
+              subtitle={
+                isActiveGroup
+                  ? `${activeConvObj?.participants.length || 0} members`
+                  : isDirectOnline
+                    ? 'Online now'
+                    : formatLastSeen(activeDirectFriend?.lastSeen)
+              }
+              avatar={isActiveGroup ? activeConvObj?.avatar : activeDirectFriend?.picture}
+              isOnline={!isActiveGroup && isDirectOnline}
+              isGroup={isActiveGroup}
+              isEncrypted={isE2eeActiveForChat}
+              isTyping={Boolean(activeTypingInfo)}
+              showInfoActive={showInfoDrawer}
+              onBack={() => dispatch(setActiveConversation(null))}
+              onToggleSearch={() => {
+                setShowInChatSearch((v) => !v);
+                if (showInChatSearch) setInChatQuery('');
+              }}
+              onStartAudioCall={
+                !isActiveGroup && activeDirectFriend
+                  ? () => videoCall.callPeer(activeDirectFriend._id, false, activeDirectFriend.name)
+                  : undefined
+              }
+              onStartVideoCall={
+                !isActiveGroup && activeDirectFriend
+                  ? () => videoCall.callPeer(activeDirectFriend._id, true, activeDirectFriend.name)
+                  : undefined
+              }
+              onToggleInfo={() => setShowInfoDrawer((v) => !v)}
+            />
 
             {/* Pinned Message Banner */}
             {pinnedMessage && (
-              <div
-                className={`flex shrink-0 items-center justify-between gap-2 border-b px-3 sm:px-5 py-2 text-xs ${bgSurface} ${borderCol}`}
-              >
+              <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] bg-white/[0.03] px-4 py-2 text-xs">
                 <div className="flex min-w-0 items-center gap-2">
-                  <Pin className="h-3.5 w-3.5 shrink-0 text-emerald-500" />
-                  <span className="truncate font-medium">
+                  <Pin className="h-3.5 w-3.5 shrink-0 text-[var(--ac)]" />
+                  <span className="truncate font-semibold text-[#eef3f6]">
                     {getMessageDisplayText(pinnedMessage) || pinnedMessage.fileName || 'Pinned attachment'}
                   </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => handleTogglePin(pinnedMessage._id)}
-                  className={`shrink-0 rounded p-1 text-[11px] ${mutedText} ${hoverItem}`}
+                  className="shrink-0 cursor-pointer rounded-lg p-1 text-[#8895a1] hover:bg-white/[0.08] hover:text-[#eef3f6]"
                   title="Unpin message"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -1512,25 +1424,21 @@ export default function Chat() {
 
             {/* In-Chat Search Bar */}
             {showInChatSearch && (
-              <div
-                className={`flex shrink-0 items-center gap-2 border-b px-4 py-2 ${bgSurface} ${borderCol}`}
-              >
-                <Search className={`h-4 w-4 ${mutedText}`} />
+              <div className="flex shrink-0 items-center gap-2.5 border-b border-white/[0.08] bg-white/[0.03] px-4 py-2.5">
+                <Search className="h-4 w-4 text-[#8895a1]" />
                 <input
                   type="text"
                   value={inChatQuery}
                   onChange={(e) => setInChatQuery(e.target.value)}
-                  placeholder="Search messages in this chat..."
+                  placeholder="Search messages in this chat…"
                   autoFocus
-                  className={`flex-1 bg-transparent text-xs outline-none ${
-                    darkMode ? 'text-zinc-100 placeholder-zinc-500' : 'text-zinc-900 placeholder-zinc-400'
-                  }`}
+                  className="flex-1 bg-transparent text-xs text-[#eef3f6] placeholder-[#8895a1] outline-none"
                 />
                 {inChatQuery && (
                   <button
                     type="button"
                     onClick={() => setInChatQuery('')}
-                    className={`rounded p-0.5 ${mutedText}`}
+                    className="cursor-pointer rounded-lg p-1 text-[#8895a1] hover:text-[#eef3f6]"
                   >
                     <X className="h-3.5 w-3.5" />
                   </button>
@@ -1588,9 +1496,7 @@ export default function Chat() {
                   <div key={msg._id}>
                     {showDateDivider && (
                       <div className="my-4 flex justify-center">
-                        <span
-                          className={`rounded-full border px-3 py-0.5 text-[11px] font-medium ${borderCol} ${bgSurface} ${mutedText}`}
-                        >
+                        <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-3.5 py-1 text-[12px] font-medium text-[#8895a1]">
                           {formatDateLabel(msg.createdAt)}
                         </span>
                       </div>
@@ -1691,100 +1597,33 @@ export default function Chat() {
 
                           {/* Hover Quick Actions */}
                           {!msg.isDeletedForEveryone && (
-                            <div
-                              className={`absolute -top-7 ${
-                                isOwn ? 'right-0' : 'left-0'
-                              } z-10 hidden group-hover:flex items-center gap-0.5 rounded-lg border px-1 py-0.5 shadow-md ${bgSurface} ${borderCol}`}
-                            >
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setReactionMenuMsgId(
-                                    reactionMenuMsgId === msg._id ? null : msg._id
-                                  )
-                                }
-                                className={`rounded p-1 ${hoverItem}`}
-                                title="React"
-                              >
-                                <Smile className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setReplyingTo(msg)}
-                                className={`rounded p-1 ${hoverItem}`}
-                                title="Reply"
-                              >
-                                <Reply className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => setForwardingMsg(msg)}
-                                className={`rounded p-1 ${hoverItem}`}
-                                title="Forward"
-                              >
-                                <Forward className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleTogglePin(msg._id)}
-                                className={`rounded p-1 ${msg.isPinned ? 'text-emerald-400' : ''} ${hoverItem}`}
-                                title={msg.isPinned ? 'Unpin' : 'Pin'}
-                              >
-                                <Pin className="h-3.5 w-3.5" />
-                              </button>
-                              {isOwn && msg.messageType === 'TEXT' && (
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditingMessage(msg);
-                                    setMessageInput(displayText);
-                                  }}
-                                  className={`rounded p-1 ${hoverItem}`}
-                                  title="Edit"
-                                >
-                                  <Pencil className="h-3.5 w-3.5" />
-                                </button>
-                              )}
-                              {isOwn && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleUnsend(msg._id)}
-                                  className="rounded p-1 text-red-400 hover:bg-red-500/10"
-                                  title="Delete for everyone"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
-                              )}
-                            </div>
+                            <HoverReactionBar
+                              isOutgoing={isOwn}
+                              canEdit={Boolean(isOwn && msg.messageType === 'TEXT')}
+                              isPinned={Boolean(msg.isPinned)}
+                              onReact={(emoji) => handleReact(msg._id, emoji)}
+                              onReply={() => setReplyingTo(msg)}
+                              onEdit={() => {
+                                setEditingMessage(msg);
+                                setMessageInput(displayText);
+                              }}
+                              onPin={() => handleTogglePin(msg._id)}
+                              onForward={() => setForwardingMsg(msg)}
+                              onDelete={() => handleUnsend(msg._id)}
+                            />
                           )}
 
-                          {/* Reaction Picker Popover */}
-                          {reactionMenuMsgId === msg._id && (
-                            <div
-                              className={`absolute -top-11 ${
-                                isOwn ? 'right-0' : 'left-0'
-                              } z-20 flex items-center gap-1 rounded-full border px-2 py-1 shadow-xl ${bgSurface} ${borderCol}`}
-                            >
-                              {QUICK_REACTIONS.map((emoji) => (
-                                <button
-                                  key={emoji}
-                                  type="button"
-                                  onClick={() => handleReact(msg._id, emoji)}
-                                  className="text-base transition hover:scale-125"
-                                >
-                                  {emoji}
-                                </button>
-                              ))}
-                            </div>
-                          )}
-
-                          {/* Message Bubble (tap or long-press on mobile opens Action Sheet) */}
+                          {/* Message Bubble (double-click reacts ❤️; tap/long-press on mobile opens Action Sheet) */}
                           <div
+                            onDoubleClick={() => {
+                              if (!msg.isDeletedForEveryone) {
+                                handleReact(msg._id, '❤️');
+                              }
+                            }}
                             onClick={(e) => {
                               if (msg.isDeletedForEveryone) return;
                               const target = e.target as HTMLElement;
                               if (target.closest('a, button, img, video, audio')) return;
-                              // On mobile / touch screens, tapping the bubble opens the action sheet
                               if (window.matchMedia('(max-width: 767px)').matches) {
                                 setActionSheetMsg(msg);
                               }
@@ -1808,12 +1647,12 @@ export default function Chat() {
                                 longPressTimerRef.current = null;
                               }
                             }}
-                            className={`rounded-2xl px-3.5 py-2 text-sm leading-relaxed ${
+                            className={`animate-oikko-pop px-3.5 py-2.5 text-[15px] leading-relaxed ${
                               msg.isDeletedForEveryone
-                                ? `italic border ${borderCol} ${mutedText}`
+                                ? 'rounded-[20px] border border-white/[0.08] bg-white/[0.03] italic text-[#8895a1]'
                                 : isOwn
-                                  ? 'bg-emerald-600 text-white rounded-br-sm'
-                                  : `${bgSurface} border ${borderCol} rounded-bl-sm`
+                                  ? 'oikko-bubble-out'
+                                  : 'oikko-bubble-in'
                             }`}
                           >
                             {/* Quoted Reply Preview */}
@@ -2204,129 +2043,57 @@ export default function Chat() {
         onForward={handleForwardMessage}
       />
 
-      {/* Mobile / Touch Message Action Sheet (React, Reply, Copy, Edit, Delete) */}
-      <AnimatePresence>
-        {actionSheetMsg && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setActionSheetMsg(null)}
-            className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 backdrop-blur-xs p-3"
-          >
-            <motion.div
-              initial={{ y: 40, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: 40, opacity: 0 }}
-              transition={{ duration: 0.18 }}
-              onClick={(e) => e.stopPropagation()}
-              className={`w-full max-w-md overflow-hidden rounded-2xl border shadow-2xl ${bgSurface} ${borderCol}`}
-            >
-              {/* Quick Reactions Row */}
-              <div className={`flex items-center justify-around border-b px-4 py-3 ${borderCol}`}>
-                {QUICK_REACTIONS.map((emoji) => (
-                  <button
-                    key={emoji}
-                    type="button"
-                    onClick={() => {
-                      handleReact(actionSheetMsg._id, emoji);
-                      setActionSheetMsg(null);
-                    }}
-                    className="flex h-10 w-10 items-center justify-center rounded-full text-xl transition active:scale-125 hover:bg-zinc-800/60"
-                  >
-                    {emoji}
-                  </button>
-                ))}
-              </div>
-
-              {/* Action Buttons */}
-              <div className="p-2 space-y-0.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setReplyingTo(actionSheetMsg);
-                    setActionSheetMsg(null);
-                  }}
-                  className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium ${hoverItem}`}
-                >
-                  <Reply className="h-4 w-4 text-emerald-400" />
-                  <span>Reply</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setForwardingMsg(actionSheetMsg);
-                    setActionSheetMsg(null);
-                  }}
-                  className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium ${hoverItem}`}
-                >
-                  <Forward className="h-4 w-4 text-emerald-400" />
-                  <span>Forward</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleTogglePin(actionSheetMsg._id);
-                    setActionSheetMsg(null);
-                  }}
-                  className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium ${hoverItem}`}
-                >
-                  <Pin className="h-4 w-4 text-amber-400" />
-                  <span>{actionSheetMsg.isPinned ? 'Unpin message' : 'Pin message'}</span>
-                </button>
-
-                {getMessageDisplayText(actionSheetMsg) && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      navigator.clipboard
-                        ?.writeText(getMessageDisplayText(actionSheetMsg))
-                        .then(() => toast.success('Copied to clipboard'))
-                        .catch(() => undefined);
-                      setActionSheetMsg(null);
-                    }}
-                    className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium ${hoverItem}`}
-                  >
-                    <Copy className="h-4 w-4 text-zinc-400" />
-                    <span>Copy text</span>
-                  </button>
-                )}
-
-                {actionSheetMsg.senderId === user?._id && actionSheetMsg.messageType === 'TEXT' && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEditingMessage(actionSheetMsg);
-                      setMessageInput(getMessageDisplayText(actionSheetMsg));
-                      setActionSheetMsg(null);
-                    }}
-                    className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium ${hoverItem}`}
-                  >
-                    <Pencil className="h-4 w-4 text-sky-400" />
-                    <span>Edit message</span>
-                  </button>
-                )}
-
-                {actionSheetMsg.senderId === user?._id && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      handleUnsend(actionSheetMsg._id);
-                      setActionSheetMsg(null);
-                    }}
-                    className="flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-red-400 hover:bg-red-500/10"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                    <span>Delete for everyone</span>
-                  </button>
-                )}
-              </div>
-            </motion.div>
-          </motion.div>
+      {/* Mobile / Touch Message Action Sheet */}
+      <MobileMessageActionSheet
+        open={Boolean(actionSheetMsg)}
+        previewText={
+          actionSheetMsg
+            ? getMessageDisplayText(actionSheetMsg) || actionSheetMsg.fileName || 'Message'
+            : ''
+        }
+        canEdit={Boolean(
+          actionSheetMsg &&
+            actionSheetMsg.senderId === user?._id &&
+            actionSheetMsg.messageType === 'TEXT'
         )}
-      </AnimatePresence>
+        canDeleteForEveryone={Boolean(actionSheetMsg && actionSheetMsg.senderId === user?._id)}
+        isPinned={Boolean(actionSheetMsg?.isPinned)}
+        onClose={() => setActionSheetMsg(null)}
+        onReact={(emoji) => {
+          if (actionSheetMsg) handleReact(actionSheetMsg._id, emoji);
+        }}
+        onReply={() => {
+          if (actionSheetMsg) setReplyingTo(actionSheetMsg);
+        }}
+        onCopy={
+          actionSheetMsg && getMessageDisplayText(actionSheetMsg)
+            ? () => {
+                navigator.clipboard
+                  ?.writeText(getMessageDisplayText(actionSheetMsg))
+                  .then(() => toast.success('Copied to clipboard'))
+                  .catch(() => undefined);
+              }
+            : undefined
+        }
+        onEdit={() => {
+          if (actionSheetMsg) {
+            setEditingMessage(actionSheetMsg);
+            setMessageInput(getMessageDisplayText(actionSheetMsg));
+          }
+        }}
+        onPin={() => {
+          if (actionSheetMsg) handleTogglePin(actionSheetMsg._id);
+        }}
+        onForward={() => {
+          if (actionSheetMsg) setForwardingMsg(actionSheetMsg);
+        }}
+        onDeleteForMe={() => {
+          if (actionSheetMsg) handleUnsend(actionSheetMsg._id);
+        }}
+        onDeleteForEveryone={() => {
+          if (actionSheetMsg) handleUnsend(actionSheetMsg._id);
+        }}
+      />
 
       {/* Command Palette (Ctrl+K) */}
       <CommandPalette
