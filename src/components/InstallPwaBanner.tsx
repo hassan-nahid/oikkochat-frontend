@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Download, X } from 'lucide-react';
+import BrandLogo from './ui/BrandLogo';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -49,14 +50,12 @@ export default function InstallPwaBanner() {
   };
 
   return (
-    <div className="fixed bottom-4 left-4 right-4 sm:right-auto sm:w-80 z-50 flex items-center justify-between gap-3 rounded-2xl border border-emerald-500/30 bg-[#131720]/95 px-4 py-3 text-zinc-100 shadow-2xl backdrop-blur-md">
-      <div className="flex items-center gap-3 min-w-0">
-        <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-sm font-bold text-white">
-          O
-        </div>
+    <div className="oikko-glass-strong animate-oikko-pop fixed bottom-4 left-4 right-4 z-50 flex items-center justify-between gap-3 rounded-[22px] px-4 py-3 text-[#eef3f6] sm:right-auto sm:w-[340px]">
+      <div className="flex min-w-0 items-center gap-3">
+        <BrandLogo compact size="md" />
         <div className="min-w-0">
-          <p className="truncate text-xs font-semibold">Install Oikko.me App</p>
-          <p className="truncate text-[11px] text-zinc-400">Faster full-screen messaging</p>
+          <p className="truncate text-xs font-extrabold text-[#eef3f6]">Install Oikko.me</p>
+          <p className="truncate text-[11px] text-[#8895a1]">Full-screen encrypted app</p>
         </div>
       </div>
 
@@ -64,7 +63,7 @@ export default function InstallPwaBanner() {
         <button
           type="button"
           onClick={handleInstall}
-          className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
+          className="oikko-btn-primary inline-flex cursor-pointer items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs"
         >
           <Download className="h-3.5 w-3.5" />
           <span>Install</span>
@@ -72,7 +71,7 @@ export default function InstallPwaBanner() {
         <button
           type="button"
           onClick={handleDismiss}
-          className="rounded-lg p-1 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-200"
+          className="grid h-8 w-8 cursor-pointer place-items-center rounded-xl text-[#8895a1] transition hover:bg-white/[0.08] hover:text-[#eef3f6]"
           aria-label="Dismiss install banner"
         >
           <X className="h-4 w-4" />
