@@ -56,7 +56,7 @@ jobs:
           fi
           npx cap sync android
 
-      - name: Configure Android permissions (Camera, Mic, Audio, Notifications)
+      - name: Configure Android permissions and Google OAuth deep-link (me.oikko.app://)
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           for PERM in \
@@ -69,6 +69,22 @@ jobs:
               sed -i "s|<application|<uses-permission android:name=\"$PERM\" />\n    <application|" "$MANIFEST"
             fi
           done
+
+          if ! grep -q 'android:scheme="me.oikko.app"' "$MANIFEST"; then
+            python3 -c '
+          p = "android/app/src/main/AndroidManifest.xml"
+          s = open(p).read()
+          intent = """            <intent-filter>
+                          <action android:name="android.intent.action.VIEW" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                          <category android:name="android.intent.category.BROWSABLE" />
+                          <data android:scheme="me.oikko.app" />
+                      </intent-filter>
+                  </activity>"""
+          s = s.replace("</activity>", intent, 1)
+          open(p, "w").write(s)
+          '
+          fi
 
       - name: Inject Firebase google-services.json (if secret configured)
         env:
