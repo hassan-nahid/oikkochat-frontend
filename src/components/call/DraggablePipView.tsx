@@ -46,7 +46,7 @@ export default function DraggablePipView({ videoRef, isVideoOff }: DraggablePipV
           ? { left: `${pos.left}px`, top: `${pos.top}px`, right: 'auto', bottom: 'auto' }
           : undefined
       }
-      className={`fixed bottom-[calc(126px+env(safe-area-inset-bottom,0px))] right-4 z-30 h-[144px] w-[108px] touch-none select-none overflow-hidden rounded-[24px] border border-white/15 bg-[#10181e] shadow-[0_20px_60px_rgba(0,0,0,0.65)] sm:bottom-[140px] sm:right-7 sm:h-[200px] sm:w-[150px] ${
+      className={`fixed bottom-[calc(126px+env(safe-area-inset-bottom,0px))] right-4 z-30 h-[144px] w-[104px] touch-none select-none overflow-hidden rounded-[22px] border border-white/15 bg-[#10181e] shadow-[0_20px_60px_rgba(0,0,0,0.65)] sm:bottom-[132px] sm:right-7 sm:h-[136px] sm:w-[216px] ${
         dragging ? 'cursor-grabbing' : 'cursor-grab'
       }`}
     >

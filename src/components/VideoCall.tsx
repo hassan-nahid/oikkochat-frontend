@@ -65,6 +65,7 @@ export default function VideoCall({
   const [isMuted, setIsMuted] = useState(false);
   const [isVideoOff, setIsVideoOff] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
+  const [fillVideo, setFillVideo] = useState(false);
   const [reactions, setReactions] = useState<FloatingReaction[]>([]);
 
   const localVideoRef = useRef<HTMLVideoElement>(null);
@@ -215,15 +216,19 @@ export default function VideoCall({
           }}
         />
 
-        {/* Fullscreen Remote Video Feed when Video Call is Live */}
+        {/* Fullscreen Remote Video Feed when Video Call is Live (object-contain prevents portrait-on-laptop zoom) */}
         {callAccepted && callType === 'video' && userVideo && (
-          <video
-            ref={remoteVideoRef}
-            playsInline
-            autoPlay
-            muted
-            className="absolute inset-0 z-10 h-full w-full object-cover"
-          />
+          <div className="absolute inset-0 z-10 flex items-center justify-center bg-[#05070a]/75">
+            <video
+              ref={remoteVideoRef}
+              playsInline
+              autoPlay
+              muted
+              className={`h-full w-full transition-all duration-200 ${
+                fillVideo ? 'object-cover' : 'object-contain'
+              }`}
+            />
+          </div>
         )}
 
         {/* Top Floating Glass Status Pills */}
@@ -241,6 +246,16 @@ export default function VideoCall({
             </span>
             HD
           </span>
+          {callAccepted && callType === 'video' && userVideo && (
+            <button
+              type="button"
+              onClick={() => setFillVideo((v) => !v)}
+              title={fillVideo ? 'Switch to Fit (no zoom)' : 'Switch to Fill screen'}
+              className="oikko-glass cursor-pointer rounded-full px-3 py-2 text-xs font-bold text-[#eef3f6] transition hover:bg-white/[0.14]"
+            >
+              {fillVideo ? 'Fit' : 'Fill'}
+            </button>
+          )}
           {callAccepted && (
             <button
               type="button"
