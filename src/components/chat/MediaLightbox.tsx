@@ -20,21 +20,23 @@ export default function MediaLightbox({ media, onClose }: MediaLightboxProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col bg-black/90 backdrop-blur-sm"
+      className="animate-oikko-fade fixed inset-0 z-50 flex flex-col bg-[#020507]/90 backdrop-blur-xl"
       onClick={onClose}
     >
       <div
-        className="flex items-center justify-between px-4 py-3 text-zinc-200"
+        className="flex items-center justify-between px-4 py-3.5 text-[#eef3f6]"
         onClick={(e) => e.stopPropagation()}
       >
-        <span className="truncate text-sm font-medium">{media.name || 'Media preview'}</span>
+        <span className="oikko-glass max-w-[70vw] truncate rounded-full px-4 py-1.5 text-xs font-bold">
+          {media.name || 'Media preview'}
+        </span>
         <div className="flex items-center gap-2">
           <a
             href={media.url}
             download={media.name || 'download'}
             target="_blank"
             rel="noopener noreferrer"
-            className="rounded-lg p-2 text-zinc-300 hover:bg-zinc-800 hover:text-white"
+            className="oikko-glass grid h-10 w-10 place-items-center rounded-[14px] text-[#eef3f6] transition hover:bg-white/[0.14]"
             title="Download"
           >
             <Download className="h-4.5 w-4.5" />
@@ -42,7 +44,7 @@ export default function MediaLightbox({ media, onClose }: MediaLightboxProps) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-2 text-zinc-300 hover:bg-zinc-800 hover:text-white"
+            className="oikko-glass grid h-10 w-10 cursor-pointer place-items-center rounded-[14px] text-[#eef3f6] transition hover:bg-white/[0.14]"
             aria-label="Close"
           >
             <X className="h-5 w-5" />
@@ -58,14 +60,14 @@ export default function MediaLightbox({ media, onClose }: MediaLightboxProps) {
           <img
             src={media.url}
             alt={media.name || 'Preview'}
-            className="max-h-[85vh] max-w-[92vw] rounded-xl object-contain"
+            className="animate-oikko-pop max-h-[84vh] max-w-[92vw] rounded-[24px] border border-white/[0.08] object-contain shadow-2xl"
           />
         ) : (
           <video
             src={media.url}
             controls
             autoPlay
-            className="max-h-[85vh] max-w-[92vw] rounded-xl"
+            className="animate-oikko-pop max-h-[84vh] max-w-[92vw] rounded-[24px] border border-white/[0.08] shadow-2xl"
           />
         )}
       </div>
