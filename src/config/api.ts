@@ -6,8 +6,14 @@ const DEFAULT_API_BASE = import.meta.env.PROD
   : 'http://localhost:5000/api/v1';
 
 function normalizeApiBaseUrl(raw?: string): string {
-  const cleaned = (raw || DEFAULT_API_BASE).trim().replace(/\/+$/, '');
-  return cleaned.endsWith('/api/v1') ? cleaned : `${cleaned}/api/v1`;
+  const value = (raw || DEFAULT_API_BASE).trim();
+  try {
+    const parsed = new URL(value);
+    return `${parsed.origin}/api/v1`;
+  } catch {
+    const cleaned = value.replace(/\/+$/, '');
+    return cleaned.endsWith('/api/v1') ? cleaned : `${cleaned}/api/v1`;
+  }
 }
 
 export const API_BASE_URL = normalizeApiBaseUrl(import.meta.env.VITE_API_BASE_URL);

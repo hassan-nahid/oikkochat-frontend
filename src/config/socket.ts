@@ -4,10 +4,16 @@ const DEFAULT_SOCKET_URL = import.meta.env.PROD
   ? 'https://oikkochat-backend.onrender.com'
   : 'http://localhost:5000';
 
-const SOCKET_URL = (import.meta.env.VITE_SOCKET_URL || DEFAULT_SOCKET_URL)
-  .trim()
-  .replace(/\/api\/v1\/?$/, '')
-  .replace(/\/+$/, '');
+function normalizeSocketUrl(raw?: string): string {
+  const value = (raw || DEFAULT_SOCKET_URL).trim();
+  try {
+    return new URL(value).origin;
+  } catch {
+    return value.replace(/\/api\/v1\/?$/, '').replace(/\/+$/, '');
+  }
+}
+
+const SOCKET_URL = normalizeSocketUrl(import.meta.env.VITE_SOCKET_URL);
 
 let socket: Socket | null = null;
 const socketSubscribers = new Set<(s: Socket | null) => void>();
