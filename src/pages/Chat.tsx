@@ -80,6 +80,11 @@ import CreateGroupModal from '../components/chat/CreateGroupModal';
 import ProfileSettingsModal from '../components/chat/ProfileSettingsModal';
 import ChatInfoDrawer from '../components/chat/ChatInfoDrawer';
 import ForwardMessageModal from '../components/chat/ForwardMessageModal';
+import CommandPalette from '../components/chat/CommandPalette';
+import ChatSidebarHeader from '../components/chat/ChatSidebarHeader';
+import ChatFilterChips from '../components/chat/ChatFilterChips';
+import ConversationRow from '../components/chat/ConversationRow';
+import SidebarUserFooter from '../components/chat/SidebarUserFooter';
 import UserAvatar from '../components/ui/UserAvatar';
 import { playMessageSound, showBrowserNotification } from '../lib/notifications';
 import { compressImageIfNeeded } from '../lib/imageCompress';
@@ -165,11 +170,12 @@ export default function Chat() {
   const { friends, friendRequests } = useAppSelector((state) => state.friends);
 
   // Theme & Navigation state
-  const [darkMode, setDarkMode] = useState(true);
+  const [darkMode] = useState(true);
   const [sidebarTab, setSidebarTab] = useState<'chats' | 'friends' | 'requests'>('chats');
   const [chatFilter, setChatFilter] = useState<'all' | 'direct' | 'group' | 'unread'>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [showInfoDrawer, setShowInfoDrawer] = useState(false);
+  const [showPalette, setShowPalette] = useState(false);
 
   // Modals
   const [showAddFriend, setShowAddFriend] = useState(false);
@@ -1065,222 +1071,110 @@ export default function Chat() {
     return msg.content || '';
   };
 
+  // Keyboard shortcut: Ctrl+K / Cmd+K opens Command Palette
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setShowPalette((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
   const handleLogout = async () => {
     await dispatch(logout());
     navigate('/login');
   };
 
-  return (
-    <div
-      className={`fixed inset-0 flex h-[100dvh] w-full overflow-hidden font-['Plus_Jakarta_Sans',system-ui,sans-serif] ${bgCanvas}`}
-    >
-      {/* Desktop Left Navigation Rail */}
-      <aside
-        className={`hidden lg:flex w-16 shrink-0 flex-col items-center justify-between border-r py-4 ${bgSurface} ${borderCol}`}
-      >
-        <div className="flex flex-col items-center gap-3">
-          <Link
-            to="/"
-            className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-600 font-bold text-white shadow-xs transition hover:bg-emerald-500"
-            title="Oikko.me Home"
-          >
-            O
-          </Link>
+  const totalUnreadConversations = useMemo(
+    () => conversations.filter((c) => (c.unreadCount || 0) > 0).length,
+    [conversations]
+  );
 
-          <nav className="mt-4 flex flex-col gap-2">
+  return (
+    <div className="fixed inset-0 z-10 flex h-[100dvh] w-full gap-0 overflow-hidden bg-transparent p-0 pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] text-[#eef3f6] lg:gap-3.5 lg:p-3.5">
+      {/* Left Floating Glass Panel: Conversations, Friends & Requests */}
+      <section
+        className={`${
+          activeConversation ? 'hidden lg:flex' : 'flex'
+        } oikko-glass w-full shrink-0 flex-col overflow-hidden rounded-none border-0 lg:w-[356px] lg:rounded-[30px] lg:border`}
+      >
+        <ChatSidebarHeader
+          pendingRequestsCount={friendRequests.received.length}
+          onGoHome={() => navigate('/')}
+          onOpenRequests={() => setSidebarTab(sidebarTab === 'requests' ? 'chats' : 'requests')}
+          onCreateGroup={() => setShowCreateGroup(true)}
+          onAddFriends={() => setShowAddFriend(true)}
+        />
+
+        {/* Quick Mode Switcher when viewing Friends or Requests */}
+        {sidebarTab !== 'chats' && (
+          <div className="mx-4 mb-2 flex items-center justify-between rounded-2xl border border-white/[0.08] bg-white/[0.04] px-3.5 py-2 text-xs">
+            <span className="font-bold text-[#eef3f6]">
+              {sidebarTab === 'friends' ? 'Friends Directory' : 'Friend Requests'}
+            </span>
             <button
               type="button"
               onClick={() => setSidebarTab('chats')}
-              className={`flex h-10 w-10 items-center justify-center rounded-xl transition ${
-                sidebarTab === 'chats'
-                  ? 'bg-emerald-500/15 text-emerald-500'
-                  : `${mutedText} ${hoverItem}`
-              }`}
-              title="Chats"
+              className="cursor-pointer font-bold text-[var(--ac)] hover:underline"
             >
-              <MessageSquare className="h-5 w-5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSidebarTab('friends')}
-              className={`flex h-10 w-10 items-center justify-center rounded-xl transition ${
-                sidebarTab === 'friends'
-                  ? 'bg-emerald-500/15 text-emerald-500'
-                  : `${mutedText} ${hoverItem}`
-              }`}
-              title="Friends"
-            >
-              <Users className="h-5 w-5" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSidebarTab('requests')}
-              className={`relative flex h-10 w-10 items-center justify-center rounded-xl transition ${
-                sidebarTab === 'requests'
-                  ? 'bg-emerald-500/15 text-emerald-500'
-                  : `${mutedText} ${hoverItem}`
-              }`}
-              title="Friend Requests"
-            >
-              <UserPlus className="h-5 w-5" />
-              {friendRequests.received.length > 0 && (
-                <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-emerald-500" />
-              )}
-            </button>
-          </nav>
-        </div>
-
-        <div className="flex flex-col items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setShowProfileSettings(true)}
-            className="rounded-full transition hover:ring-2 hover:ring-emerald-500/60"
-            title="Profile & Settings"
-          >
-            <UserAvatar src={user?.picture} name={user?.name} className="h-9 w-9" textClassName="text-xs" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setE2eeModalMode(cloudKeyBackup ? 'restore' : 'backup')}
-            className={`flex h-10 w-10 items-center justify-center rounded-xl transition ${mutedText} ${hoverItem}`}
-            title={cloudKeyBackup ? 'Restore / Manage E2EE Key Backup' : 'Backup E2EE Keys with PIN'}
-          >
-            <KeyRound className="h-4.5 w-4.5" />
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setDarkMode((d) => !d)}
-            className={`flex h-10 w-10 items-center justify-center rounded-xl transition ${mutedText} ${hoverItem}`}
-            title="Toggle theme"
-          >
-            {darkMode ? <Sun className="h-4.5 w-4.5" /> : <Moon className="h-4.5 w-4.5" />}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleLogout}
-            className={`flex h-10 w-10 items-center justify-center rounded-xl transition ${mutedText} hover:bg-red-500/10 hover:text-red-400`}
-            title="Logout"
-          >
-            <LogOut className="h-4.5 w-4.5" />
-          </button>
-        </div>
-      </aside>
-
-      {/* Conversation / Friends Sidebar */}
-      <section
-        className={`${
-          activeConversation ? 'hidden md:flex' : 'flex'
-        } w-full md:w-80 lg:w-96 shrink-0 flex-col border-r ${bgSurface} ${borderCol}`}
-      >
-        {/* Sidebar Header */}
-        <div className={`flex items-center justify-between border-b px-4 py-3.5 ${borderCol}`}>
-          <div>
-            <h1 className="text-base font-bold tracking-tight">
-              {sidebarTab === 'chats'
-                ? 'Messages'
-                : sidebarTab === 'friends'
-                  ? 'Friends'
-                  : 'Requests'}
-            </h1>
-            <p className={`flex items-center gap-1 text-[11px] ${mutedText}`}>
-              <Lock className="h-3 w-3 text-emerald-500" />
-              {e2eeReady ? 'End-to-end encrypted' : 'Connecting encryption...'}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setShowCreateGroup(true)}
-              className={`flex h-8 w-8 items-center justify-center rounded-lg border transition ${borderCol} ${hoverItem}`}
-              title="New Group"
-            >
-              <Plus className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowAddFriend(true)}
-              className={`flex h-8 w-8 items-center justify-center rounded-lg border transition ${borderCol} ${hoverItem}`}
-              title="Add Friend"
-            >
-              <UserPlus className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowProfileSettings(true)}
-              className={`flex lg:hidden h-8 w-8 items-center justify-center rounded-lg border transition ${borderCol} ${hoverItem}`}
-              title="Profile & Settings"
-            >
-              <Settings className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setDarkMode((d) => !d)}
-              className={`flex lg:hidden h-8 w-8 items-center justify-center rounded-lg border transition ${borderCol} ${hoverItem}`}
-              title="Toggle theme"
-            >
-              {darkMode ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            </button>
-            <button
-              type="button"
-              onClick={handleLogout}
-              className={`flex lg:hidden h-8 w-8 items-center justify-center rounded-lg border transition ${borderCol} hover:bg-red-500/10 hover:text-red-400`}
-              title="Logout"
-            >
-              <LogOut className="h-4 w-4" />
+              Back to chats
             </button>
           </div>
-        </div>
+        )}
 
-        {/* Search + Filter Pills */}
+        {/* Search + Command Palette Trigger & Filter Chips */}
         {sidebarTab === 'chats' && (
-          <div className={`space-y-2.5 border-b px-3.5 py-3 ${borderCol}`}>
-            <div className="relative">
-              <Search className={`absolute left-3 top-2.5 h-4 w-4 ${mutedText}`} />
+          <>
+            <div className="mx-4 mb-2.5 mt-1 flex items-center gap-2 rounded-2xl border border-white/[0.08] bg-white/[0.045] px-3.5 text-[#8895a1] focus-within:border-[var(--ac)]/40">
+              <Search className="h-4 w-4 shrink-0" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search chats or groups..."
-                className={`w-full rounded-xl border py-2 pl-9 pr-3 text-xs outline-none focus:border-emerald-500 ${inputBg}`}
+                placeholder="Search or jump to…"
+                className="min-w-0 flex-1 bg-transparent py-2.5 text-sm text-[#eef3f6] placeholder-[#8895a1] outline-none"
               />
+              <button
+                type="button"
+                onClick={() => setShowPalette(true)}
+                className="hidden shrink-0 cursor-pointer rounded-lg border border-white/[0.09] px-1.5 py-0.5 text-[11px] font-bold text-[#8895a1] transition hover:bg-white/[0.08] hover:text-[#eef3f6] sm:inline-block"
+                title="Open Command Palette (Ctrl+K)"
+              >
+                Ctrl K
+              </button>
             </div>
 
-            <div className="flex items-center gap-1.5">
-              {(['all', 'direct', 'group', 'unread'] as const).map((tab) => (
-                <button
-                  key={tab}
-                  type="button"
-                  onClick={() => setChatFilter(tab)}
-                  className={`rounded-lg px-2.5 py-1 text-[11px] font-medium capitalize transition ${
-                    chatFilter === tab
-                      ? 'bg-emerald-600 text-white'
-                      : `${mutedText} ${hoverItem}`
-                  }`}
-                >
-                  {tab}
-                </button>
-              ))}
-            </div>
-          </div>
+            <ChatFilterChips
+              active={chatFilter}
+              onChange={setChatFilter}
+              unreadCount={totalUnreadConversations}
+            />
+          </>
         )}
 
         {/* Sidebar Body */}
-        <div className="flex-1 overflow-y-auto p-2">
+        <div className="flex-1 overflow-y-auto px-2 pb-2">
           {sidebarTab === 'chats' && (
             <div className="space-y-0.5">
               {filteredConversations.length === 0 ? (
                 <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
-                  <MessageSquare className={`h-8 w-8 ${mutedText} opacity-50`} />
-                  <p className="mt-3 text-sm font-medium">No conversations yet</p>
-                  <p className={`mt-1 text-xs ${mutedText}`}>
-                    Start a direct chat from Friends or create a Group.
+                  <div className="grid h-14 w-14 place-items-center rounded-[20px] bg-white/[0.05] text-[#8895a1]">
+                    <MessageSquare className="h-6 w-6" />
+                  </div>
+                  <p className="mt-3.5 text-sm font-bold text-[#eef3f6]">Nothing here yet</p>
+                  <p className="mt-1 text-xs text-[#8895a1]">
+                    Start a chat from Friends or tap + to add someone.
                   </p>
+                  <button
+                    type="button"
+                    onClick={() => setSidebarTab('friends')}
+                    className="oikko-btn-ghost mt-4 cursor-pointer rounded-xl px-4 py-2 text-xs"
+                  >
+                    Browse friends ({friends.length})
+                  </button>
                 </div>
               ) : (
                 filteredConversations.map((conv) => {
@@ -1288,10 +1182,11 @@ export default function Chat() {
                   const title = isGroup ? conv.name || 'Group' : conv.otherUser?.name || 'User';
                   const avatar = isGroup ? conv.avatar : conv.otherUser?.picture;
                   const isSelected = activeMessageKey === conv._id;
-                  const isOnline =
+                  const isOnline = Boolean(
                     !isGroup &&
-                    conv.otherUser &&
-                    (onlineUsers.includes(conv.otherUser._id) || Boolean(conv.otherUser.isOnline));
+                      conv.otherUser &&
+                      (onlineUsers.includes(conv.otherUser._id) || conv.otherUser.isOnline)
+                  );
 
                   const convTypingEntry =
                     typingUsers[conv._id] ||
@@ -1303,129 +1198,79 @@ export default function Chat() {
                     if (conv.lastMessage.isDeletedForEveryone) {
                       preview = 'Message deleted';
                     } else if (conv.lastMessage.messageType === 'IMAGE') {
-                      preview = '📷 Photo';
+                      preview = 'Sent a photo';
                     } else if (conv.lastMessage.messageType === 'VIDEO') {
-                      preview = '🎬 Video';
+                      preview = 'Sent a video';
                     } else if (conv.lastMessage.messageType === 'AUDIO') {
-                      preview = '🎤 Voice message';
+                      preview = 'Voice message';
                     } else if (conv.lastMessage.messageType === 'FILE') {
-                      preview = `📎 ${conv.lastMessage.fileName || 'File'}`;
+                      preview = conv.lastMessage.fileName || 'Sent a file';
                     } else if (conv.lastMessage.messageType === 'CALL') {
                       const info = parseCallLog(conv.lastMessage.content);
                       preview =
                         info.outcome === 'missed'
-                          ? `📞 Missed ${info.callType} call`
+                          ? `Missed ${info.callType} call`
                           : info.outcome === 'declined'
-                            ? `📞 Declined ${info.callType} call`
-                            : `📞 ${info.callType === 'video' ? 'Video' : 'Audio'} call`;
+                            ? `Declined ${info.callType} call`
+                            : `${info.callType === 'video' ? 'Video' : 'Audio'} call`;
                     } else if (conv.lastMessage.isEncrypted) {
-                      preview = decryptedMap[conv.lastMessage._id] || '🔒 Encrypted message';
+                      preview = decryptedMap[conv.lastMessage._id] || 'Encrypted message';
                     } else {
                       preview = conv.lastMessage.content || '';
                     }
                   }
 
                   return (
-                    <button
+                    <ConversationRow
                       key={conv._id}
-                      type="button"
+                      name={title}
+                      avatar={avatar}
+                      preview={preview}
+                      timeLabel={conv.lastMessageAt ? formatTime(conv.lastMessageAt) : undefined}
+                      unreadCount={conv.unreadCount}
+                      isOnline={isOnline}
+                      isGroup={isGroup}
+                      isActive={isSelected}
+                      isTyping={isConvTyping}
                       onClick={() => handleSelectConversation(conv)}
-                      className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition ${
-                        isSelected
-                          ? darkMode
-                            ? 'bg-emerald-500/12 border border-emerald-500/25'
-                            : 'bg-emerald-50 border border-emerald-200'
-                          : `border border-transparent ${hoverItem}`
-                      }`}
-                    >
-                      <div className="relative shrink-0">
-                        {isGroup && !avatar ? (
-                          <div className="flex h-11 w-11 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-500">
-                            <Users className="h-5 w-5" />
-                          </div>
-                        ) : (
-                          <UserAvatar
-                            src={avatar}
-                            name={title}
-                            className="h-11 w-11"
-                            textClassName="text-xs"
-                          />
-                        )}
-                        {isOnline && (
-                          <span className="absolute bottom-0 right-0 h-3 w-3 rounded-full border-2 border-[#131720] bg-emerald-500" />
-                        )}
-                      </div>
-
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="truncate text-sm font-semibold">{title}</span>
-                          {conv.lastMessageAt && (
-                            <span className={`shrink-0 text-[11px] tabular-nums ${mutedText}`}>
-                              {formatTime(conv.lastMessageAt)}
-                            </span>
-                          )}
-                        </div>
-                        <div className="mt-0.5 flex items-center justify-between gap-2">
-                          {isConvTyping ? (
-                            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-400">
-                              <span className="flex items-center gap-0.5">
-                                <span className="h-1 w-1 rounded-full bg-emerald-400 animate-bounce [animation-delay:-0.3s]" />
-                                <span className="h-1 w-1 rounded-full bg-emerald-400 animate-bounce [animation-delay:-0.15s]" />
-                                <span className="h-1 w-1 rounded-full bg-emerald-400 animate-bounce" />
-                              </span>
-                              <span>typing...</span>
-                            </span>
-                          ) : (
-                            <p className={`truncate text-xs ${mutedText}`}>{preview}</p>
-                          )}
-                          {conv.unreadCount > 0 && (
-                            <span className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-emerald-600 px-1.5 text-[10px] font-bold text-white tabular-nums">
-                              {conv.unreadCount}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                    </button>
+                    />
                   );
                 })
+              )}
+
+              {friends.length > 0 && filteredConversations.length > 0 && (
+                <div className="pt-2 text-center">
+                  <button
+                    type="button"
+                    onClick={() => setSidebarTab('friends')}
+                    className="cursor-pointer rounded-full px-3 py-1 text-xs font-semibold text-[#8895a1] transition hover:bg-white/[0.06] hover:text-[#eef3f6]"
+                  >
+                    View all friends ({friends.length})
+                  </button>
+                </div>
               )}
             </div>
           )}
 
           {sidebarTab === 'friends' && (
-            <div className="space-y-1">
+            <div className="space-y-0.5">
               {friends.length === 0 ? (
-                <p className={`py-12 text-center text-xs ${mutedText}`}>
-                  No friends yet. Tap + to add someone.
+                <p className="py-12 text-center text-xs text-[#8895a1]">
+                  No friends yet. Tap Add friends to connect.
                 </p>
               ) : (
                 friends.map((friend) => {
                   const online = onlineUsers.includes(friend._id) || Boolean(friend.isOnline);
                   return (
-                    <button
+                    <ConversationRow
                       key={friend._id}
-                      type="button"
+                      name={friend.name}
+                      avatar={friend.picture}
+                      preview={`@${friend.username} · ${online ? 'Online' : 'Offline'}`}
+                      isOnline={online}
+                      isActive={false}
                       onClick={() => handleSelectFriend(friend)}
-                      className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left transition ${hoverItem}`}
-                    >
-                      <div className="relative">
-                        <UserAvatar
-                          src={friend.picture}
-                          name={friend.name}
-                          className="h-10 w-10"
-                          textClassName="text-xs"
-                        />
-                        {online && (
-                          <span className="absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[#131720] bg-emerald-500" />
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">{friend.name}</p>
-                        <p className={`truncate text-xs ${mutedText}`}>
-                          @{friend.username} • {online ? 'Online' : 'Offline'}
-                        </p>
-                      </div>
-                    </button>
+                    />
                   );
                 })
               )}
@@ -1435,57 +1280,21 @@ export default function Chat() {
           {sidebarTab === 'requests' && <FriendRequestsPanel darkMode={darkMode} />}
         </div>
 
-        {/* Mobile Bottom Navigation Bar */}
-        <nav className={`flex lg:hidden items-center justify-around border-t py-2 ${borderCol}`}>
-          <button
-            type="button"
-            onClick={() => setSidebarTab('chats')}
-            className={`flex flex-col items-center gap-0.5 text-[11px] font-medium ${
-              sidebarTab === 'chats' ? 'text-emerald-500' : mutedText
-            }`}
-          >
-            <MessageSquare className="h-5 w-5" />
-            Chats
-          </button>
-          <button
-            type="button"
-            onClick={() => setSidebarTab('friends')}
-            className={`flex flex-col items-center gap-0.5 text-[11px] font-medium ${
-              sidebarTab === 'friends' ? 'text-emerald-500' : mutedText
-            }`}
-          >
-            <Users className="h-5 w-5" />
-            Friends
-          </button>
-          <button
-            type="button"
-            onClick={() => setSidebarTab('requests')}
-            className={`relative flex flex-col items-center gap-0.5 text-[11px] font-medium ${
-              sidebarTab === 'requests' ? 'text-emerald-500' : mutedText
-            }`}
-          >
-            <UserPlus className="h-5 w-5" />
-            Requests
-            {friendRequests.received.length > 0 && (
-              <span className="absolute -right-1 -top-0.5 h-2 w-2 rounded-full bg-emerald-500" />
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => setE2eeModalMode(cloudKeyBackup ? 'restore' : 'backup')}
-            className={`flex flex-col items-center gap-0.5 text-[11px] font-medium ${mutedText}`}
-          >
-            <KeyRound className="h-5 w-5" />
-            Keys
-          </button>
-        </nav>
+        <SidebarUserFooter
+          name={user?.name}
+          picture={user?.picture}
+          e2eeReady={e2eeReady}
+          onOpenProfile={() => setShowProfileSettings(true)}
+          onOpenKeys={() => setE2eeModalMode(cloudKeyBackup ? 'restore' : 'backup')}
+          onLogout={handleLogout}
+        />
       </section>
 
-      {/* Main Active Chat Area */}
+      {/* Center Floating Glass Panel: Active Conversation */}
       <main
         className={`${
-          activeConversation ? 'flex' : 'hidden md:flex'
-        } relative flex-1 flex-col min-w-0 min-h-0 overflow-hidden`}
+          activeConversation ? 'flex' : 'hidden lg:flex'
+        } oikko-glass relative min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-none border-0 lg:rounded-[30px] lg:border`}
         onDragOver={(e) => {
           e.preventDefault();
           if (activeConversation) setIsDragging(true);
@@ -2518,6 +2327,36 @@ export default function Chat() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Command Palette (Ctrl+K) */}
+      <CommandPalette
+        open={showPalette}
+        onClose={() => setShowPalette(false)}
+        chats={conversations.map((c) => ({
+          id: c._id,
+          name: c.type === 'group' ? c.name || 'Group' : c.otherUser?.name || 'User',
+          isGroup: c.type === 'group',
+        }))}
+        onSelectChat={(id) => {
+          const found = conversations.find((c) => c._id === id);
+          if (found) handleSelectConversation(found);
+        }}
+        onAddFriends={() => setShowAddFriend(true)}
+        onCreateGroup={() => setShowCreateGroup(true)}
+        onOpenKeys={() => setE2eeModalMode(cloudKeyBackup ? 'restore' : 'backup')}
+        onOpenProfile={() => setShowProfileSettings(true)}
+        onGoHome={() => navigate('/')}
+        onStartAudioCall={
+          !isActiveGroup && activeDirectFriend
+            ? () => videoCall.callPeer(activeDirectFriend._id, false, activeDirectFriend.name)
+            : undefined
+        }
+        onStartVideoCall={
+          !isActiveGroup && activeDirectFriend
+            ? () => videoCall.callPeer(activeDirectFriend._id, true, activeDirectFriend.name)
+            : undefined
+        }
+      />
 
       <VideoCall
         stream={videoCall.stream}
