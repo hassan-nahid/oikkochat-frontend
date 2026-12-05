@@ -1,41 +1,18 @@
 import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
-import { Link, useNavigate } from 'react-router';
-import { motion, AnimatePresence } from 'framer-motion';
+import { useNavigate } from 'react-router';
 import {
   ArrowDown,
-  ArrowLeft,
   Check,
   CheckCheck,
   Clock,
-  Copy,
   FileText,
-  Forward,
-  Info,
   KeyRound,
   Loader2,
   Lock,
-  LogOut,
   MessageSquare,
-  Moon,
-  Paperclip,
-  Pencil,
-  Phone,
-  PhoneIncoming,
-  PhoneMissed,
-  PhoneOutgoing,
   Pin,
-  Plus,
-  Reply,
   Search,
-  Send,
-  Settings,
   ShieldCheck,
-  Smile,
-  Sun,
-  Trash2,
-  UserPlus,
-  Users,
-  Video,
   WifiOff,
   X,
 } from 'lucide-react';
@@ -74,7 +51,6 @@ import AddFriendModal from '../components/AddFriendModal';
 import { FriendRequestsPanel } from '../components/FriendRequestsPanel';
 import E2eeRecoveryModal from '../components/E2eeRecoveryModal';
 import AttachmentPreviewModal from '../components/chat/AttachmentPreviewModal';
-import VoiceRecorder from '../components/chat/VoiceRecorder';
 import MediaLightbox from '../components/chat/MediaLightbox';
 import CreateGroupModal from '../components/chat/CreateGroupModal';
 import ProfileSettingsModal from '../components/chat/ProfileSettingsModal';
@@ -105,8 +81,6 @@ import {
   unwrapGroupKey,
 } from '../lib/crypto/e2ee';
 import type { IConversation, IMessage, IUser } from '../types';
-
-const QUICK_REACTIONS = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 
 function formatTime(dateInput: Date | string): string {
   const date = new Date(dateInput);
@@ -206,10 +180,8 @@ export default function Chat() {
   const [messageInput, setMessageInput] = useState('');
   const [replyingTo, setReplyingTo] = useState<IMessage | null>(null);
   const [editingMessage, setEditingMessage] = useState<IMessage | null>(null);
-  const [reactionMenuMsgId, setReactionMenuMsgId] = useState<string | null>(null);
   const [actionSheetMsg, setActionSheetMsg] = useState<IMessage | null>(null);
   const [forwardingMsg, setForwardingMsg] = useState<IMessage | null>(null);
-  const [isRecordingVoice, setIsRecordingVoice] = useState(false);
   const [pendingFile, setPendingFile] = useState<File | null>(null);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [isUploading, setIsUploading] = useState(false);
@@ -920,7 +892,6 @@ export default function Chat() {
   };
 
   const handleReact = async (messageId: string, emoji: string) => {
-    setReactionMenuMsgId(null);
     try {
       const res = await api.post(`/message/${messageId}/react`, { emoji });
       dispatch(
@@ -1059,15 +1030,9 @@ export default function Chat() {
     return null;
   }, [activeMessages]);
 
-  // Theme tokens (Handcrafted Obsidian Dark & Warm Neutral Light)
-  const bgCanvas = darkMode ? 'bg-[#0B0E14] text-zinc-100' : 'bg-[#F7F8FA] text-zinc-900';
-  const bgSurface = darkMode ? 'bg-[#131720]' : 'bg-white';
-  const borderCol = darkMode ? 'border-zinc-800/90' : 'border-zinc-200';
-  const mutedText = darkMode ? 'text-zinc-400' : 'text-zinc-500';
-  const hoverItem = darkMode ? 'hover:bg-zinc-800/60' : 'hover:bg-zinc-100';
-  const inputBg = darkMode
-    ? 'bg-[#0B0E14] border-zinc-800 text-zinc-100 placeholder-zinc-500'
-    : 'bg-zinc-50 border-zinc-200 text-zinc-900 placeholder-zinc-400';
+  const bgSurface = 'bg-white/[0.04]';
+  const borderCol = 'border-white/[0.08]';
+  const mutedText = 'text-[#8895a1]';
 
   const getMessageDisplayText = (msg: IMessage): string => {
     if (msg.isDeletedForEveryone) return 'This message was deleted';
@@ -1298,6 +1263,7 @@ export default function Chat() {
 
       {/* Center Floating Glass Panel: Active Conversation */}
       <main
+        onPaste={handlePaste}
         className={`${
           activeConversation ? 'flex' : 'hidden lg:flex'
         } oikko-glass relative min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-none border-0 lg:rounded-[30px] lg:border`}
@@ -1315,13 +1281,21 @@ export default function Chat() {
       >
         {!activeConversation ? (
           <div className="flex flex-1 flex-col items-center justify-center p-8 text-center">
-            <div className="flex h-16 w-16 items-center justify-center rounded-2xl border border-emerald-500/20 bg-emerald-500/10 text-emerald-500">
+            <div
+              className="grid h-16 w-16 place-items-center rounded-[22px] text-[var(--ac)]"
+              style={{ background: 'color-mix(in srgb, var(--ac) 12%, transparent)' }}
+            >
               <ShieldCheck className="h-8 w-8" />
             </div>
-            <h2 className="mt-4 text-lg font-semibold tracking-tight">Oikko.me Private Messaging</h2>
-            <p className={`mt-1.5 max-w-sm text-xs leading-relaxed ${mutedText}`}>
-              Select a conversation or start a new encrypted group chat. Messages are secured with
-              end-to-end AES-256-GCM encryption.
+            <h2 className="mt-4 text-xl font-extrabold tracking-[-0.02em] text-[#eef3f6]">
+              Messages that stay only yours
+            </h2>
+            <p className="mt-1.5 max-w-sm text-sm leading-relaxed text-[#8895a1]">
+              Select a conversation, create an encrypted group, or press{' '}
+              <kbd className="rounded-md border border-white/[0.1] bg-white/[0.06] px-1.5 py-0.5 font-mono text-xs text-[#eef3f6]">
+                Ctrl K
+              </kbd>{' '}
+              to jump anywhere.
             </p>
           </div>
         ) : (
