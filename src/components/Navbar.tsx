@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { useAppDispatch, useAppSelector } from '../hooks/useRedux';
 import { logout } from '../store/slices/authSlice';
 import UserAvatar from './ui/UserAvatar';
+import BrandLogo from './ui/BrandLogo';
 
 export default function Navbar() {
   const { isAuthenticated, user } = useAppSelector((state) => state.auth);
@@ -17,56 +18,57 @@ export default function Navbar() {
   };
 
   return (
-    <header className="sticky top-0 z-50 border-b border-white/[0.07] bg-[#0B0E14]/80 backdrop-blur-xl">
-      <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        {/* Brand Mark */}
-        <Link to="/" className="flex items-center gap-2.5 group">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 text-sm font-bold text-white transition-transform duration-200 group-hover:scale-105">
-            O
-          </div>
-          <span className="text-base font-bold tracking-tight text-zinc-100">
-            Oikko<span className="text-emerald-500">.me</span>
-          </span>
+    <header className="relative z-40 mx-auto w-full max-w-[1180px] px-4 pt-3 sm:px-6 sm:pt-4">
+      <nav className="oikko-glass flex items-center justify-between rounded-[20px] py-2.5 pl-4 pr-3">
+        <Link to="/" className="transition-opacity hover:opacity-90">
+          <BrandLogo />
         </Link>
 
         {/* Desktop Actions */}
-        <div className="hidden md:flex items-center gap-3">
+        <div className="hidden items-center gap-2.5 md:flex">
           {isAuthenticated ? (
             <>
+              <div className="flex items-center gap-2 rounded-full border border-white/[0.07] bg-white/[0.04] py-1 pl-1.5 pr-3">
+                <UserAvatar
+                  src={user?.picture}
+                  name={user?.name}
+                  className="h-7 w-7"
+                  textClassName="text-[11px]"
+                />
+                <span className="max-w-[140px] truncate text-xs font-semibold text-[#eef3f6]">
+                  {user?.name}
+                </span>
+              </div>
               <Link
                 to="/chat"
-                className="inline-flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3.5 py-2 text-xs font-medium text-zinc-200 transition hover:border-emerald-500/40 hover:text-emerald-400"
+                className="oikko-btn-primary inline-flex items-center gap-2 rounded-[14px] px-4 py-2.5 text-sm"
               >
-                <MessageSquare className="h-3.5 w-3.5" />
-                Open Workspace
+                <MessageSquare className="h-4 w-4" />
+                Open chats
               </Link>
-
-              <div className="flex items-center gap-2.5 border-l border-white/[0.08] pl-3">
-                <UserAvatar src={user?.picture} name={user?.name} className="h-8 w-8" textClassName="text-xs" />
-                <span className="text-xs font-medium text-zinc-300">{user?.name}</span>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/[0.08] px-3 py-1.5 text-xs font-medium text-zinc-400 transition hover:border-red-500/40 hover:bg-red-500/10 hover:text-red-400"
-                >
-                  <LogOut className="h-3.5 w-3.5" />
-                  Logout
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={handleLogout}
+                aria-label="Logout"
+                className="grid h-10 w-10 cursor-pointer place-items-center rounded-[14px] text-[#8895a1] transition hover:bg-white/[0.08] hover:text-[#ff6b7d]"
+                title="Logout"
+              >
+                <LogOut className="h-4 w-4" />
+              </button>
             </>
           ) : (
             <>
               <Link
                 to="/login"
-                className="rounded-xl px-4 py-2 text-xs font-medium text-zinc-300 transition hover:bg-white/[0.05] hover:text-white"
+                className="rounded-[14px] px-4 py-2.5 text-sm font-bold text-[#8895a1] transition hover:bg-white/[0.06] hover:text-[#eef3f6]"
               >
-                Sign In
+                Sign in
               </Link>
               <Link
                 to="/register"
-                className="rounded-xl bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-500"
+                className="oikko-btn-primary inline-flex items-center gap-2 rounded-[14px] px-5 py-2.5 text-sm"
               >
-                Get Started
+                Open chats
               </Link>
             </>
           )}
@@ -76,37 +78,50 @@ export default function Navbar() {
         <button
           type="button"
           onClick={() => setMobileMenuOpen((v) => !v)}
-          className="md:hidden rounded-lg p-2 text-zinc-300 hover:bg-white/[0.06]"
+          className="grid h-10 w-10 cursor-pointer place-items-center rounded-[14px] text-[#eef3f6] transition hover:bg-white/[0.08] md:hidden"
           aria-label="Toggle menu"
         >
           {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
-      </div>
+      </nav>
 
       {/* Mobile Dropdown */}
       <AnimatePresence>
         {mobileMenuOpen && (
           <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: 'auto' }}
-            exit={{ opacity: 0, height: 0 }}
-            className="md:hidden overflow-hidden border-t border-white/[0.07] bg-[#0F131C]"
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.18 }}
+            className="oikko-glass-strong mt-2 overflow-hidden rounded-[22px] p-3 md:hidden"
           >
-            <div className="space-y-2 px-4 py-4">
+            <div className="space-y-2">
               {isAuthenticated ? (
                 <>
+                  <div className="flex items-center gap-2.5 rounded-2xl bg-white/[0.04] px-3 py-2.5">
+                    <UserAvatar
+                      src={user?.picture}
+                      name={user?.name}
+                      className="h-9 w-9"
+                      textClassName="text-xs"
+                    />
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-bold text-[#eef3f6]">{user?.name}</p>
+                      <p className="truncate text-xs text-[#8895a1]">@{user?.username}</p>
+                    </div>
+                  </div>
                   <Link
                     to="/chat"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="flex w-full items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white"
+                    className="oikko-btn-primary flex w-full items-center justify-center gap-2 rounded-2xl px-4 py-3 text-sm"
                   >
                     <MessageSquare className="h-4 w-4" />
-                    Open Workspace
+                    Open chats
                   </Link>
                   <button
                     type="button"
                     onClick={handleLogout}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-white/[0.08] px-4 py-2.5 text-sm font-medium text-zinc-300 hover:bg-red-500/10 hover:text-red-400"
+                    className="oikko-btn-ghost flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-sm text-[#ff6b7d]"
                   >
                     <LogOut className="h-4 w-4" />
                     Logout
@@ -117,16 +132,16 @@ export default function Navbar() {
                   <Link
                     to="/login"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="block w-full rounded-xl border border-white/[0.08] px-4 py-2.5 text-center text-sm font-medium text-zinc-200"
+                    className="oikko-btn-ghost block w-full rounded-2xl px-4 py-3 text-center text-sm"
                   >
-                    Sign In
+                    Sign in
                   </Link>
                   <Link
                     to="/register"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="block w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-center text-sm font-semibold text-white"
+                    className="oikko-btn-primary block w-full rounded-2xl px-4 py-3 text-center text-sm"
                   >
-                    Create Free Account
+                    Create free account
                   </Link>
                 </>
               )}
