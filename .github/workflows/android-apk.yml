@@ -57,35 +57,63 @@ jobs:
           npx capacitor-assets generate --android
           npx cap sync android
 
-      - name: Configure Android permissions and Google OAuth deep-link (me.oikko.app://)
+      - name: Configure Android permissions, FullScreenIntent Call Service, and Google OAuth deep-link
         run: |
           MANIFEST="android/app/src/main/AndroidManifest.xml"
           for PERM in \
             "android.permission.CAMERA" \
             "android.permission.RECORD_AUDIO" \
             "android.permission.MODIFY_AUDIO_SETTINGS" \
-            "android.permission.POST_NOTIFICATIONS"
+            "android.permission.POST_NOTIFICATIONS" \
+            "android.permission.USE_FULL_SCREEN_INTENT" \
+            "android.permission.WAKE_LOCK"
           do
             if ! grep -q "$PERM" "$MANIFEST"; then
               sed -i "s|<application|<uses-permission android:name=\"$PERM\" />\n    <application|" "$MANIFEST"
             fi
           done
 
-          if ! grep -q 'android:scheme="me.oikko.app"' "$MANIFEST"; then
-            python3 -c '
+          # Copy custom FullScreenIntent FirebaseMessagingService for WhatsApp-style lockscreen calls
+          mkdir -p android/app/src/main/java/me/oikko/app
+          cp native/android/OikkoMessagingService.java android/app/src/main/java/me/oikko/app/OikkoMessagingService.java
+
+          python3 -c '
           p = "android/app/src/main/AndroidManifest.xml"
           s = open(p).read()
-          intent = """            <intent-filter>
+
+          # Enable showWhenLocked and turnScreenOn on MainActivity so incoming calls wake lockscreen
+          if "android:showWhenLocked" not in s:
+              s = s.replace(
+                  "android:name=\".MainActivity\"",
+                  "android:name=\".MainActivity\"\n            android:showWhenLocked=\"true\"\n            android:turnScreenOn=\"true\"",
+                  1
+              )
+
+          # Add me.oikko.app:// deep-link intent filter for native Google OAuth
+          if "android:scheme=\"me.oikko.app\"" not in s:
+              intent = """            <intent-filter>
                           <action android:name="android.intent.action.VIEW" />
                           <category android:name="android.intent.category.DEFAULT" />
                           <category android:name="android.intent.category.BROWSABLE" />
                           <data android:scheme="me.oikko.app" />
                       </intent-filter>
                   </activity>"""
-          s = s.replace("</activity>", intent, 1)
+              s = s.replace("</activity>", intent, 1)
+
+          # Register OikkoMessagingService for high-priority data-only incoming call FCM messages
+          if "OikkoMessagingService" not in s:
+              svc = """        <service
+                      android:name=".OikkoMessagingService"
+                      android:exported="false">
+                      <intent-filter android:priority="100">
+                          <action android:name="com.google.firebase.MESSAGING_EVENT" />
+                      </intent-filter>
+                  </service>
+              </application>"""
+              s = s.replace("</application>", svc, 1)
+
           open(p, "w").write(s)
           '
-          fi
 
       - name: Inject Firebase google-services.json (if secret configured)
         env:
