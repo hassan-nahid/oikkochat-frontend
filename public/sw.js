@@ -1,4 +1,4 @@
-const CACHE_NAME = 'oikko-pwa-v1';
+const CACHE_NAME = 'oikko-pwa-v2';
 const STATIC_ASSETS = [
   '/',
   '/manifest.webmanifest',
@@ -76,10 +76,11 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title, {
       body: data.body,
-      icon: '/icons/icon-192.png',
-      badge: '/icons/icon-192.png',
+      icon: data.icon || '/icons/icon-192.png',
+      badge: data.badge || '/icons/icon-192.png',
       tag: data.tag,
       renotify: true,
+      vibrate: data.vibrate || [180, 90, 180],
       data: { url: data.url || '/chat' },
     })
   );
@@ -94,7 +95,9 @@ self.addEventListener('notificationclick', (event) => {
       for (const client of clientList) {
         if ('focus' in client) {
           client.focus();
-          if ('navigate' in client) client.navigate(targetUrl);
+          if ('navigate' in client && !client.url.endsWith(targetUrl)) {
+            client.navigate(targetUrl);
+          }
           return;
         }
       }
