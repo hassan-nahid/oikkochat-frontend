@@ -50,10 +50,11 @@ jobs:
 
       - name: Install @capacitor/android and generate Android project
         run: |
-          npm install --no-save @capacitor/android
+          npm install --no-save @capacitor/android @capacitor/assets
           if [ ! -d "android" ]; then
             npx cap add android
           fi
+          npx capacitor-assets generate --android
           npx cap sync android
 
       - name: Configure Android permissions and Google OAuth deep-link (me.oikko.app://)
