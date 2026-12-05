@@ -54,81 +54,84 @@ export default function AttachmentPreviewModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 backdrop-blur-xs p-4">
-      <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-zinc-800 bg-[#131720] text-zinc-100 shadow-2xl">
-        <div className="flex items-center justify-between border-b border-zinc-800 px-4 py-3">
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="truncate text-sm font-medium">{file.name}</span>
-            <span className="shrink-0 text-xs text-zinc-400">({formatBytes(file.size)})</span>
+    <div className="animate-oikko-fade fixed inset-0 z-50 flex items-center justify-center bg-[#020507]/75 p-4 backdrop-blur-xl">
+      <div className="oikko-glass-strong animate-oikko-pop w-full max-w-lg overflow-hidden rounded-[28px] text-[#eef3f6]">
+        <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-3.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="truncate text-sm font-bold">{file.name}</span>
+            <span className="shrink-0 text-xs text-[#8895a1]">({formatBytes(file.size)})</span>
           </div>
           <button
             type="button"
             onClick={onClose}
             disabled={uploading}
-            className="rounded-lg p-1.5 text-zinc-400 hover:bg-zinc-800 hover:text-zinc-100 disabled:opacity-50"
+            className="grid h-9 w-9 cursor-pointer place-items-center rounded-[12px] text-[#8895a1] transition hover:bg-white/[0.08] hover:text-[#eef3f6] disabled:opacity-50"
             aria-label="Close preview"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4.5 w-4.5" />
           </button>
         </div>
 
-        <div className="flex max-h-[55vh] items-center justify-center bg-[#0B0E14] p-4">
+        <div className="flex max-h-[55vh] items-center justify-center bg-black/30 p-4">
           {isImage && previewUrl && (
-            <img src={previewUrl} alt={file.name} className="max-h-[48vh] rounded-xl object-contain" />
+            <img src={previewUrl} alt={file.name} className="max-h-[48vh] rounded-2xl object-contain" />
           )}
           {isVideo && previewUrl && (
-            <video src={previewUrl} controls className="max-h-[48vh] rounded-xl" />
+            <video src={previewUrl} controls className="max-h-[48vh] rounded-2xl" />
           )}
           {isAudio && previewUrl && (
             <div className="flex flex-col items-center gap-3 py-6">
-              <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-400">
+              <div
+                className="grid h-14 w-14 place-items-center rounded-2xl text-[var(--ac)]"
+                style={{ background: 'color-mix(in srgb, var(--ac) 12%, transparent)' }}
+              >
                 <Music className="h-7 w-7" />
               </div>
               <audio src={previewUrl} controls className="w-72" />
             </div>
           )}
           {!isImage && !isVideo && !isAudio && (
-            <div className="flex flex-col items-center gap-2.5 py-10 text-zinc-300">
-              <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-zinc-800">
+            <div className="flex flex-col items-center gap-2.5 py-10 text-[#eef3f6]">
+              <div className="grid h-16 w-16 place-items-center rounded-2xl bg-white/[0.06] text-[var(--ac)]">
                 {file.type.includes('video') ? (
-                  <Film className="h-8 w-8 text-emerald-400" />
+                  <Film className="h-8 w-8" />
                 ) : (
-                  <FileText className="h-8 w-8 text-emerald-400" />
+                  <FileText className="h-8 w-8" />
                 )}
               </div>
-              <p className="text-sm font-medium">{file.name}</p>
-              <p className="text-xs text-zinc-400">{formatBytes(file.size)}</p>
+              <p className="text-sm font-bold">{file.name}</p>
+              <p className="text-xs text-[#8895a1]">{formatBytes(file.size)}</p>
             </div>
           )}
         </div>
 
         {uploading && (
-          <div className="px-4 pt-3">
-            <div className="h-1.5 w-full overflow-hidden rounded-full bg-zinc-800">
+          <div className="px-5 pt-3">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
               <div
-                className="h-full rounded-full bg-emerald-500 transition-all duration-150"
+                className="h-full rounded-full bg-[var(--ac)] transition-all duration-150"
                 style={{ width: `${Math.max(progress, 10)}%` }}
               />
             </div>
-            <p className="mt-1 text-right text-[11px] text-zinc-400 tabular-nums">
-              Uploading... {progress}%
+            <p className="mt-1 text-right text-[11px] text-[#8895a1] tabular-nums">
+              Uploading… {progress}%
             </p>
           </div>
         )}
 
-        <form onSubmit={handleSubmit} className="flex items-center gap-2 border-t border-zinc-800 p-3">
+        <form onSubmit={handleSubmit} className="flex items-center gap-2 border-t border-white/[0.08] p-3.5">
           <input
             type="text"
             value={caption}
             onChange={(e) => setCaption(e.target.value)}
-            placeholder="Add a caption..."
+            placeholder="Add a caption…"
             disabled={uploading}
-            className="flex-1 rounded-xl border border-zinc-700 bg-[#0B0E14] px-3.5 py-2 text-sm text-zinc-100 placeholder-zinc-500 outline-none focus:border-emerald-500"
+            className="flex-1 rounded-2xl border border-white/[0.09] bg-white/[0.045] px-4 py-2.5 text-sm text-[#eef3f6] placeholder-[#8895a1] outline-none focus:border-[var(--ac)]/45"
           />
           <button
             type="submit"
             disabled={uploading}
-            className="flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-sm font-medium text-white hover:bg-emerald-500 disabled:opacity-50"
+            className="oikko-btn-primary flex cursor-pointer items-center gap-1.5 rounded-2xl px-4 py-2.5 text-sm disabled:opacity-50"
           >
             {isEncrypted && <Lock className="h-3.5 w-3.5" />}
             <Send className="h-4 w-4" />
