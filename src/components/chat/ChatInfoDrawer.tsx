@@ -8,20 +8,23 @@ import {
   Link2,
   LogOut,
   Pencil,
-  ShieldCheck,
+  Phone,
   UserMinus,
   UserPlus,
   Users,
+  Video,
   X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import api from '../../config/api';
 import type { IConversation, IMessage, IUser } from '../../types';
 import UserAvatar from '../ui/UserAvatar';
+import SafetyCodeGrid from './SafetyCodeGrid';
+import ChatThemePicker from './ChatThemePicker';
 
 interface ChatInfoDrawerProps {
   isOpen: boolean;
-  darkMode: boolean;
+  darkMode?: boolean;
   isActiveGroup: boolean;
   activeConvObj: IConversation | null;
   activeDirectFriend: IUser | null;
@@ -34,6 +37,8 @@ interface ChatInfoDrawerProps {
   onGroupUpdated: (conv: IConversation) => void;
   onLeaveGroup: () => void;
   onOpenLightbox: (media: { url: string; type: 'image' | 'video'; name?: string }) => void;
+  onStartAudioCall?: () => void;
+  onStartVideoCall?: () => void;
 }
 
 function getParticipantUser(p: string | IUser): IUser | null {
@@ -42,7 +47,6 @@ function getParticipantUser(p: string | IUser): IUser | null {
 
 export default function ChatInfoDrawer({
   isOpen,
-  darkMode,
   isActiveGroup,
   activeConvObj,
   activeDirectFriend,
@@ -55,6 +59,8 @@ export default function ChatInfoDrawer({
   onGroupUpdated,
   onLeaveGroup,
   onOpenLightbox,
+  onStartAudioCall,
+  onStartVideoCall,
 }: ChatInfoDrawerProps) {
   const [drawerTab, setDrawerTab] = useState<'info' | 'media' | 'files'>('info');
   const [isEditingGroup, setIsEditingGroup] = useState(false);
@@ -98,6 +104,11 @@ export default function ChatInfoDrawer({
   }, [activeConvObj, friends]);
 
   if (!isOpen) return null;
+
+  const displayName = isActiveGroup
+    ? activeConvObj?.name || 'Group'
+    : activeDirectFriend?.name || 'Contact';
+  const peerFirstName = displayName.split(' ')[0] || displayName;
 
   const handleSaveGroupEdit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -189,83 +200,78 @@ export default function ChatInfoDrawer({
     }
   };
 
-  const bgSurface = darkMode ? 'bg-[#131720] text-zinc-100' : 'bg-white text-zinc-900';
-  const borderCol = darkMode ? 'border-zinc-800/90' : 'border-zinc-200';
-  const mutedText = darkMode ? 'text-zinc-400' : 'text-zinc-500';
-  const hoverItem = darkMode ? 'hover:bg-zinc-800/60' : 'hover:bg-zinc-100';
-  const inputBg = darkMode
-    ? 'bg-[#0B0E14] border-zinc-700 text-zinc-100'
-    : 'bg-zinc-50 border-zinc-300 text-zinc-900';
-
   return (
     <>
-      {/* Mobile / Tablet backdrop */}
+      {/* Backdrop for tablet/mobile */}
       <div
         onClick={onClose}
-        className="fixed inset-0 z-30 bg-black/55 backdrop-blur-xs xl:hidden"
+        className="fixed inset-0 z-30 bg-[#020507]/65 backdrop-blur-sm xl:hidden"
       />
 
-      <aside
-        className={`fixed inset-y-0 right-0 z-40 flex w-80 max-w-[90vw] flex-col border-l shadow-2xl xl:static xl:z-auto xl:shadow-none ${bgSurface} ${borderCol}`}
-      >
-        {/* Header */}
-        <div className={`flex items-center justify-between border-b px-4 py-3.5 ${borderCol}`}>
-          <h3 className="text-sm font-semibold">
-            {isActiveGroup ? 'Group Info' : 'Contact Info'}
-          </h3>
-          <button type="button" onClick={onClose} className={`rounded-lg p-1 ${hoverItem}`}>
-            <X className="h-4 w-4" />
+      <aside className="oikko-glass-strong xl:oikko-glass fixed inset-0 z-40 flex flex-col overflow-hidden text-[#eef3f6] sm:inset-y-3.5 sm:left-auto sm:right-3.5 sm:w-[320px] sm:rounded-[30px] xl:static xl:z-auto xl:w-[312px] xl:shrink-0 xl:rounded-[30px]">
+        {/* Close & Tabs Header */}
+        <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3">
+          <div className="flex items-center gap-1">
+            {(
+              [
+                { id: 'info', label: 'Details' },
+                { id: 'media', label: `Media (${mediaMessages.length})` },
+                { id: 'files', label: `Files (${fileMessages.length})` },
+              ] as const
+            ).map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setDrawerTab(t.id)}
+                className={`cursor-pointer rounded-full px-3 py-1 text-xs font-bold transition ${
+                  drawerTab === t.id
+                    ? 'bg-white text-[#06130e]'
+                    : 'text-[#8895a1] hover:bg-white/[0.06] hover:text-[#eef3f6]'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close details"
+            className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-[12px] text-[#8895a1] transition hover:bg-white/[0.08] hover:text-[#eef3f6]"
+          >
+            <X className="h-4.5 w-4.5" />
           </button>
         </div>
 
-        {/* Drawer Tabs */}
-        <div className={`grid grid-cols-3 border-b px-3 pt-2 ${borderCol}`}>
-          {(
-            [
-              { id: 'info', label: 'Info' },
-              { id: 'media', label: `Media (${mediaMessages.length})` },
-              { id: 'files', label: `Files (${fileMessages.length})` },
-            ] as const
-          ).map((t) => (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setDrawerTab(t.id)}
-              className={`border-b-2 pb-2 text-xs font-medium transition ${
-                drawerTab === t.id
-                  ? 'border-emerald-500 text-emerald-500'
-                  : `border-transparent ${mutedText}`
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Drawer Body */}
-        <div className="flex-1 overflow-y-auto p-4">
+        {/* Body */}
+        <div className="flex-1 overflow-y-auto px-5 py-6">
           {drawerTab === 'info' && (
             <>
+              {/* Profile Header */}
               <div className="flex flex-col items-center text-center">
                 {isActiveGroup ? (
-                  <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-500">
-                    <Users className="h-7 w-7" />
+                  <div
+                    className="grid h-[88px] w-[88px] place-items-center rounded-full text-[var(--ac)]"
+                    style={{ background: 'color-mix(in srgb, var(--ac) 14%, transparent)' }}
+                  >
+                    <Users className="h-9 w-9" />
                   </div>
                 ) : (
                   <UserAvatar
                     src={activeDirectFriend?.picture}
                     name={activeDirectFriend?.name}
-                    className="h-16 w-16 rounded-2xl"
-                    textClassName="text-lg"
+                    className="h-[88px] w-[88px]"
+                    textClassName="text-[28px]"
                   />
                 )}
 
                 {!isEditingGroup ? (
                   <>
                     <div className="mt-3 flex items-center gap-1.5">
-                      <h4 className="text-base font-semibold">
-                        {isActiveGroup ? activeConvObj?.name : activeDirectFriend?.name}
-                      </h4>
+                      <h3 className="text-[20px] font-extrabold tracking-[-0.02em] text-[#eef3f6]">
+                        {displayName}
+                      </h3>
                       {isCurrentUserAdmin && (
                         <button
                           type="button"
@@ -274,14 +280,14 @@ export default function ChatInfoDrawer({
                             setGroupDescDraft(activeConvObj?.description || '');
                             setIsEditingGroup(true);
                           }}
-                          className={`rounded-md p-1 ${mutedText} ${hoverItem}`}
+                          className="grid h-7 w-7 cursor-pointer place-items-center rounded-lg text-[#8895a1] hover:bg-white/[0.08] hover:text-[#eef3f6]"
                           title="Edit group info"
                         >
                           <Pencil className="h-3.5 w-3.5" />
                         </button>
                       )}
                     </div>
-                    <p className={`mt-0.5 text-xs ${mutedText}`}>
+                    <p className="mt-0.5 text-xs text-[#8895a1]">
                       {isActiveGroup
                         ? activeConvObj?.description ||
                           `${activeConvObj?.participants.length || 0} members`
@@ -295,64 +301,94 @@ export default function ChatInfoDrawer({
                       value={groupNameDraft}
                       onChange={(e) => setGroupNameDraft(e.target.value)}
                       placeholder="Group name"
-                      className={`w-full rounded-lg border px-2.5 py-1.5 text-xs outline-none focus:border-emerald-500 ${inputBg}`}
+                      className="w-full rounded-xl border border-white/[0.1] bg-white/[0.05] px-3 py-2 text-xs text-[#eef3f6] outline-none focus:border-[var(--ac)]"
                     />
                     <input
                       type="text"
                       value={groupDescDraft}
                       onChange={(e) => setGroupDescDraft(e.target.value)}
                       placeholder="Description (optional)"
-                      className={`w-full rounded-lg border px-2.5 py-1.5 text-xs outline-none focus:border-emerald-500 ${inputBg}`}
+                      className="w-full rounded-xl border border-white/[0.1] bg-white/[0.05] px-3 py-2 text-xs text-[#eef3f6] outline-none focus:border-[var(--ac)]"
                     />
                     <div className="flex justify-end gap-1.5">
                       <button
                         type="button"
                         onClick={() => setIsEditingGroup(false)}
-                        className={`rounded-lg border px-2.5 py-1 text-xs ${borderCol}`}
+                        className="oikko-btn-ghost cursor-pointer rounded-xl px-3 py-1.5 text-xs"
                       >
                         Cancel
                       </button>
                       <button
                         type="submit"
                         disabled={busyAction}
-                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-emerald-500"
+                        className="oikko-btn-primary inline-flex cursor-pointer items-center gap-1 rounded-xl px-3 py-1.5 text-xs"
                       >
                         <Check className="h-3 w-3" /> Save
                       </button>
                     </div>
                   </form>
                 )}
-              </div>
 
-              {/* Encryption Card */}
-              <div className={`mt-5 rounded-xl border p-3.5 ${borderCol}`}>
-                <div className="flex items-center gap-2 text-xs font-semibold text-emerald-500">
-                  <ShieldCheck className="h-4 w-4" />
-                  <span>End-to-End Encryption</span>
-                </div>
-                <p className={`mt-1.5 text-[11px] leading-relaxed ${mutedText}`}>
-                  {isE2eeActive
-                    ? 'Messages in this chat are secured with AES-256-GCM. Only participants hold the keys.'
-                    : 'Encryption activates automatically once both participants sign in on an updated client.'}
-                </p>
-                {safetyNumber && (
-                  <div className="mt-3 rounded-lg bg-black/20 p-2.5 font-mono text-[11px] tracking-wider text-zinc-300 break-words">
-                    {safetyNumber}
+                {/* Quick Call Actions */}
+                {!isActiveGroup && (onStartAudioCall || onStartVideoCall) && (
+                  <div className="mt-4 flex items-center justify-center gap-2.5">
+                    {onStartAudioCall && (
+                      <button
+                        type="button"
+                        onClick={onStartAudioCall}
+                        aria-label="Voice call"
+                        title="Voice call"
+                        className="grid h-12 w-12 cursor-pointer place-items-center rounded-2xl bg-white/[0.06] text-[#eef3f6] transition hover:bg-white/[0.12] hover:text-[var(--ac)]"
+                      >
+                        <Phone className="h-5 w-5" />
+                      </button>
+                    )}
+                    {onStartVideoCall && (
+                      <button
+                        type="button"
+                        onClick={onStartVideoCall}
+                        aria-label="Video call"
+                        title="Video call"
+                        className="grid h-12 w-12 cursor-pointer place-items-center rounded-2xl bg-white/[0.06] text-[#eef3f6] transition hover:bg-white/[0.12] hover:text-[var(--ac)]"
+                      >
+                        <Video className="h-5 w-5" />
+                      </button>
+                    )}
                   </div>
                 )}
               </div>
 
+              {/* Safety Code Visual Grid */}
+              <div className="mt-6 border-t border-white/[0.08] pt-5">
+                <h4 className="mb-3 text-[13px] font-bold text-[#8895a1]">Safety code</h4>
+                {isE2eeActive ? (
+                  <SafetyCodeGrid
+                    seed={safetyNumber || activeDirectFriend?.e2eePublicKey || displayName}
+                    peerFirstName={peerFirstName}
+                    safetyNumber={safetyNumber}
+                  />
+                ) : (
+                  <p className="text-xs leading-relaxed text-[#8895a1]">
+                    Encryption activates automatically once both participants sign in on an
+                    updated client.
+                  </p>
+                )}
+              </div>
+
+              {/* Chat Accent Theme Picker */}
+              <div className="mt-6 border-t border-white/[0.08] pt-5">
+                <h4 className="mb-3 text-[13px] font-bold text-[#8895a1]">Chat theme</h4>
+                <ChatThemePicker />
+              </div>
+
               {/* Disappearing Messages Timer */}
               {activeConvObj && (
-                <div className={`mt-4 rounded-xl border p-3.5 ${borderCol}`}>
-                  <div className="flex items-center gap-2 text-xs font-semibold">
-                    <Clock className="h-4 w-4 text-emerald-500" />
-                    <span>Disappearing Messages</span>
+                <div className="mt-6 border-t border-white/[0.08] pt-5">
+                  <div className="mb-2 flex items-center gap-2 text-[13px] font-bold text-[#8895a1]">
+                    <Clock className="h-4 w-4 text-[var(--ac)]" />
+                    <span>Disappearing messages</span>
                   </div>
-                  <p className={`mt-1 text-[11px] ${mutedText}`}>
-                    Auto-delete new messages after a set time
-                  </p>
-                  <div className="mt-2.5 grid grid-cols-3 gap-1.5">
+                  <div className="grid grid-cols-3 gap-1.5">
                     {[
                       { label: 'Off', sec: 0 },
                       { label: '24h', sec: 86400 },
@@ -365,10 +401,10 @@ export default function ChatInfoDrawer({
                           type="button"
                           disabled={busyAction}
                           onClick={() => handleSetDisappearing(opt.sec)}
-                          className={`rounded-lg py-1.5 text-xs font-medium transition ${
+                          className={`cursor-pointer rounded-xl py-2 text-xs font-bold transition ${
                             active
-                              ? 'bg-emerald-600 text-white'
-                              : `border ${borderCol} ${mutedText} ${hoverItem}`
+                              ? 'bg-[var(--ac)] text-[#03140d]'
+                              : 'border border-white/[0.08] bg-white/[0.03] text-[#8895a1] hover:bg-white/[0.08] hover:text-[#eef3f6]'
                           }`}
                         >
                           {opt.label}
@@ -379,119 +415,166 @@ export default function ChatInfoDrawer({
                 </div>
               )}
 
-              {/* Shareable Group Invite Link */}
+              {/* Group Invite & Admin Controls */}
               {isActiveGroup && activeConvObj && (
-                <button
-                  type="button"
-                  disabled={busyAction}
-                  onClick={handleCopyGroupInvite}
-                  className={`mt-4 flex w-full items-center justify-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 py-2 text-xs font-medium text-emerald-400 transition hover:bg-emerald-500/20`}
-                >
-                  <Link2 className="h-3.5 w-3.5" />
-                  <span>Copy Group Invite Link</span>
-                </button>
-              )}
-
-              {/* Group Members & Admin Controls */}
-              {isActiveGroup && activeConvObj && (
-                <div className="mt-5 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <h5 className={`text-xs font-semibold uppercase tracking-wider ${mutedText}`}>
-                      Members ({activeConvObj.participants.length})
-                    </h5>
-                    {isCurrentUserAdmin && (
-                      <button
-                        type="button"
-                        onClick={() => setShowAddMember((v) => !v)}
-                        className="inline-flex items-center gap-1 rounded-lg bg-emerald-500/15 px-2 py-1 text-[11px] font-medium text-emerald-400 hover:bg-emerald-500/25"
-                      >
-                        <UserPlus className="h-3 w-3" />
-                        <span>Add</span>
-                      </button>
-                    )}
-                  </div>
-
-                  {/* Add Member Picker */}
-                  {showAddMember && isCurrentUserAdmin && (
-                    <div className={`space-y-1 rounded-xl border p-2 ${borderCol}`}>
-                      {addableFriends.length === 0 ? (
-                        <p className={`py-2 text-center text-[11px] ${mutedText}`}>
-                          All friends are already in this group
-                        </p>
-                      ) : (
-                        addableFriends.map((f) => (
-                          <button
-                            key={f._id}
-                            type="button"
-                            disabled={busyAction}
-                            onClick={() => handleAddMember(f._id, f.name)}
-                            className={`flex w-full items-center justify-between rounded-lg px-2 py-1.5 text-left transition ${hoverItem}`}
-                          >
-                            <div className="flex items-center gap-2 min-w-0">
-                              <UserAvatar src={f.picture} name={f.name} className="h-6 w-6" textClassName="text-[9px]" />
-                              <span className="truncate text-xs">{f.name}</span>
-                            </div>
-                            <UserPlus className="h-3.5 w-3.5 text-emerald-400 shrink-0" />
-                          </button>
-                        ))
-                      )}
-                    </div>
-                  )}
-
-                  {/* Members List */}
-                  <div className="space-y-1">
-                    {activeConvObj.participants.map((p) => {
-                      const member = getParticipantUser(p);
-                      if (!member) return null;
-                      const isAdmin = activeConvObj.admins?.includes(member._id);
-                      const isSelf = member._id === currentUserId;
-                      return (
-                        <div
-                          key={member._id}
-                          className="flex items-center justify-between rounded-lg px-2 py-1.5"
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            <UserAvatar
-                              src={member.picture}
-                              name={member.name}
-                              className="h-7 w-7"
-                              textClassName="text-[10px]"
-                            />
-                            <span className="truncate text-xs font-medium">
-                              {member.name} {isSelf && '(You)'}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-1.5">
-                            {isAdmin && (
-                              <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-medium text-emerald-500">
-                                Admin
-                              </span>
-                            )}
-                            {isCurrentUserAdmin && !isSelf && (
-                              <button
-                                type="button"
-                                disabled={busyAction}
-                                onClick={() => handleRemoveMember(member._id, member.name)}
-                                className="rounded p-1 text-zinc-500 hover:bg-red-500/10 hover:text-red-400"
-                                title="Remove member"
-                              >
-                                <UserMinus className="h-3.5 w-3.5" />
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-
+                <div className="mt-6 space-y-4 border-t border-white/[0.08] pt-5">
                   <button
                     type="button"
-                    onClick={onLeaveGroup}
-                    className="mt-4 flex w-full items-center justify-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 py-2 text-xs font-medium text-red-400 hover:bg-red-500/20"
+                    disabled={busyAction}
+                    onClick={handleCopyGroupInvite}
+                    className="oikko-btn-ghost flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl py-2.5 text-xs text-[var(--ac)]"
                   >
-                    <LogOut className="h-3.5 w-3.5" />
-                    Leave Group
+                    <Link2 className="h-3.5 w-3.5" />
+                    <span>Copy Group Invite Link</span>
                   </button>
+
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <h5 className="text-[13px] font-bold text-[#8895a1]">
+                        Members ({activeConvObj.participants.length})
+                      </h5>
+                      {isCurrentUserAdmin && (
+                        <button
+                          type="button"
+                          onClick={() => setShowAddMember((v) => !v)}
+                          className="inline-flex cursor-pointer items-center gap-1 rounded-xl bg-white/[0.07] px-2.5 py-1 text-[11px] font-bold text-[var(--ac)] hover:bg-white/[0.12]"
+                        >
+                          <UserPlus className="h-3 w-3" />
+                          <span>Add</span>
+                        </button>
+                      )}
+                    </div>
+
+                    {showAddMember && isCurrentUserAdmin && (
+                      <div className="space-y-1 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-2">
+                        {addableFriends.length === 0 ? (
+                          <p className="py-2 text-center text-[11px] text-[#8895a1]">
+                            All friends are already in this group
+                          </p>
+                        ) : (
+                          addableFriends.map((f) => (
+                            <button
+                              key={f._id}
+                              type="button"
+                              disabled={busyAction}
+                              onClick={() => handleAddMember(f._id, f.name)}
+                              className="flex w-full cursor-pointer items-center justify-between rounded-xl px-2 py-1.5 text-left hover:bg-white/[0.07]"
+                            >
+                              <div className="flex min-w-0 items-center gap-2">
+                                <UserAvatar
+                                  src={f.picture}
+                                  name={f.name}
+                                  className="h-6 w-6"
+                                  textClassName="text-[9px]"
+                                />
+                                <span className="truncate text-xs font-semibold">{f.name}</span>
+                              </div>
+                              <UserPlus className="h-3.5 w-3.5 shrink-0 text-[var(--ac)]" />
+                            </button>
+                          ))
+                        )}
+                      </div>
+                    )}
+
+                    <div className="space-y-1">
+                      {activeConvObj.participants.map((p) => {
+                        const member = getParticipantUser(p);
+                        if (!member) return null;
+                        const isAdmin = activeConvObj.admins?.includes(member._id);
+                        const isSelf = member._id === currentUserId;
+                        return (
+                          <div
+                            key={member._id}
+                            className="flex items-center justify-between rounded-xl px-2 py-1.5 hover:bg-white/[0.04]"
+                          >
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <UserAvatar
+                                src={member.picture}
+                                name={member.name}
+                                className="h-7 w-7"
+                                textClassName="text-[10px]"
+                              />
+                              <span className="truncate text-xs font-semibold text-[#eef3f6]">
+                                {member.name} {isSelf && '(You)'}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              {isAdmin && (
+                                <span
+                                  className="rounded-full px-2 py-0.5 text-[10px] font-bold text-[var(--ac)]"
+                                  style={{ background: 'color-mix(in srgb, var(--ac) 12%, transparent)' }}
+                                >
+                                  Admin
+                                </span>
+                              )}
+                              {isCurrentUserAdmin && !isSelf && (
+                                <button
+                                  type="button"
+                                  disabled={busyAction}
+                                  onClick={() => handleRemoveMember(member._id, member.name)}
+                                  className="cursor-pointer rounded-lg p-1 text-[#8895a1] hover:bg-[#ff6b7d]/15 hover:text-[#ff6b7d]"
+                                  title="Remove member"
+                                >
+                                  <UserMinus className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={onLeaveGroup}
+                      className="mt-3 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-[#ff6b7d]/30 bg-[#ff6b7d]/10 py-2.5 text-xs font-bold text-[#ff6b7d] transition hover:bg-[#ff6b7d]/20"
+                    >
+                      <LogOut className="h-3.5 w-3.5" />
+                      Leave Group
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Quick Shared Media Preview */}
+              {mediaMessages.length > 0 && (
+                <div className="mt-6 border-t border-white/[0.08] pt-5">
+                  <div className="mb-3 flex items-center justify-between">
+                    <h4 className="text-[13px] font-bold text-[#8895a1]">Shared media</h4>
+                    <button
+                      type="button"
+                      onClick={() => setDrawerTab('media')}
+                      className="cursor-pointer text-xs font-bold text-[var(--ac)] hover:underline"
+                    >
+                      See all
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {mediaMessages.slice(0, 6).map((m) => (
+                      <button
+                        key={m._id}
+                        type="button"
+                        onClick={() =>
+                          onOpenLightbox({
+                            url: m.fileUrl!,
+                            type: m.messageType === 'VIDEO' ? 'video' : 'image',
+                            name: m.fileName,
+                          })
+                        }
+                        className="aspect-square cursor-pointer overflow-hidden rounded-[14px] border border-white/[0.08] bg-black/30"
+                      >
+                        {m.messageType === 'VIDEO' ? (
+                          <video src={m.fileUrl} className="h-full w-full object-cover" />
+                        ) : (
+                          <img
+                            src={m.fileUrl}
+                            alt={m.fileName || 'Shared media'}
+                            className="h-full w-full object-cover transition hover:scale-105"
+                          />
+                        )}
+                      </button>
+                    ))}
+                  </div>
                 </div>
               )}
             </>
@@ -500,9 +583,9 @@ export default function ChatInfoDrawer({
           {drawerTab === 'media' && (
             <div>
               {mediaMessages.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-12 text-center">
-                  <ImageIcon className={`h-8 w-8 ${mutedText} opacity-50`} />
-                  <p className={`mt-2 text-xs ${mutedText}`}>No shared photos or videos yet</p>
+                <div className="flex flex-col items-center justify-center py-14 text-center">
+                  <ImageIcon className="h-8 w-8 text-[#8895a1] opacity-50" />
+                  <p className="mt-2 text-xs text-[#8895a1]">No shared photos or videos yet</p>
                 </div>
               ) : (
                 <div className="grid grid-cols-3 gap-1.5">
@@ -517,7 +600,7 @@ export default function ChatInfoDrawer({
                           name: m.fileName,
                         })
                       }
-                      className="aspect-square overflow-hidden rounded-lg border border-white/10 bg-black/30"
+                      className="aspect-square cursor-pointer overflow-hidden rounded-[14px] border border-white/[0.08] bg-black/30"
                     >
                       {m.messageType === 'VIDEO' ? (
                         <video src={m.fileUrl} className="h-full w-full object-cover" />
@@ -538,9 +621,11 @@ export default function ChatInfoDrawer({
           {drawerTab === 'files' && (
             <div className="space-y-2">
               {fileMessages.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-12 text-center">
-                  <FileText className={`h-8 w-8 ${mutedText} opacity-50`} />
-                  <p className={`mt-2 text-xs ${mutedText}`}>No shared documents or voice notes yet</p>
+                <div className="flex flex-col items-center justify-center py-14 text-center">
+                  <FileText className="h-8 w-8 text-[#8895a1] opacity-50" />
+                  <p className="mt-2 text-xs text-[#8895a1]">
+                    No shared documents or voice notes yet
+                  </p>
                 </div>
               ) : (
                 fileMessages.map((m) => (
@@ -549,20 +634,20 @@ export default function ChatInfoDrawer({
                     href={m.fileUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={`flex items-center justify-between gap-2 rounded-xl border p-2.5 transition ${borderCol} ${hoverItem}`}
+                    className="flex items-center justify-between gap-2 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3 transition hover:bg-white/[0.07]"
                   >
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <FileText className="h-4 w-4 shrink-0 text-emerald-500" />
+                      <FileText className="h-4 w-4 shrink-0 text-[var(--ac)]" />
                       <div className="min-w-0">
-                        <p className="truncate text-xs font-medium">
+                        <p className="truncate text-xs font-bold text-[#eef3f6]">
                           {m.fileName || (m.messageType === 'AUDIO' ? 'Voice Note' : 'File')}
                         </p>
-                        <p className={`text-[10px] ${mutedText}`}>
+                        <p className="text-[11px] text-[#8895a1]">
                           {new Date(m.createdAt).toLocaleDateString()}
                         </p>
                       </div>
                     </div>
-                    <Download className={`h-3.5 w-3.5 shrink-0 ${mutedText}`} />
+                    <Download className="h-3.5 w-3.5 shrink-0 text-[#8895a1]" />
                   </a>
                 ))
               )}
