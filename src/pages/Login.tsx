@@ -6,6 +6,8 @@ import { toast } from 'sonner';
 import { useAppDispatch, useAppSelector } from '../hooks/useRedux';
 import { login, clearError } from '../store/slices/authSlice';
 import BrandLogo from '../components/ui/BrandLogo';
+import { Capacitor } from '@capacitor/core';
+import { Browser } from '@capacitor/browser';
 
 export default function Login() {
   const [formData, setFormData] = useState({
@@ -22,7 +24,11 @@ export default function Login() {
   const { loading, error } = useAppSelector((state) => state.auth);
   const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api/v1';
 
-  const handleGoogleLogin = () => {
+  const handleGoogleLogin = async () => {
+    if (Capacitor.isNativePlatform()) {
+      await Browser.open({ url: `${apiBaseUrl}/auth/google?redirect=chat&platform=app` });
+      return;
+    }
     window.location.replace(`${apiBaseUrl}/auth/google?redirect=chat`);
   };
 

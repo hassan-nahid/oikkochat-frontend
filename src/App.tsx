@@ -1,16 +1,73 @@
 import { useEffect } from 'react';
+import { useNavigate } from 'react-router';
+import { Capacitor } from '@capacitor/core';
+import { App as CapApp } from '@capacitor/app';
+import { Browser } from '@capacitor/browser';
+import { StatusBar, Style } from '@capacitor/status-bar';
+import { toast } from 'sonner';
 import { useSocket } from './hooks/useSocket';
 import { useAppDispatch, useAppSelector } from './hooks/useRedux';
-import { getMe } from './store/slices/authSlice';
+import { getMe, setUser } from './store/slices/authSlice';
 import { updateFriendsList, updateReceivedRequests, updateSentRequests, updateFriendOnlineStatus } from './store/slices/friendsSlice';
 import { addOnlineUser, removeOnlineUser, setOnlineUsers } from './store/slices/chatSlice';
-import { getSocket } from './config/socket';
+import { getSocket, initializeSocket } from './config/socket';
 import type { IUser } from './types';
 
 const App = () => {
   useSocket();
   const dispatch = useAppDispatch();
+  const navigate = useNavigate();
   const { isAuthenticated } = useAppSelector((state) => state.auth);
+
+  // Configure native Capacitor StatusBar + Google OAuth deep-link callback (me.oikko.app://)
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+
+    // Prevent Android status bar (clock/battery/notch) from overlapping app headers
+    void StatusBar.setOverlaysWebView({ overlay: false }).catch(() => undefined);
+    void StatusBar.setBackgroundColor({ color: '#05070a' }).catch(() => undefined);
+    void StatusBar.setStyle({ style: Style.Dark }).catch(() => undefined);
+
+    const listenerPromise = CapApp.addListener('appUrlOpen', async ({ url }) => {
+      if (!url || !url.startsWith('me.oikko.app://auth/google/callback')) return;
+
+      try {
+        await Browser.close().catch(() => undefined);
+        const hashIdx = url.indexOf('#');
+        const hashParams = new URLSearchParams(hashIdx >= 0 ? url.slice(hashIdx + 1) : '');
+        const accessToken = hashParams.get('accessToken');
+        const refreshToken = hashParams.get('refreshToken');
+
+        if (!accessToken) {
+          toast.error('Google sign-in failed. Please try again.');
+          return;
+        }
+
+        localStorage.setItem('accessToken', accessToken);
+        if (refreshToken) {
+          localStorage.setItem('refreshToken', refreshToken);
+        }
+
+        const result = await dispatch(getMe());
+        if (getMe.fulfilled.match(result) && result.payload) {
+          localStorage.setItem('user', JSON.stringify(result.payload));
+          dispatch(setUser(result.payload));
+          const s = initializeSocket(accessToken);
+          if (!s.connected) s.connect();
+          toast.success('Signed in with Google');
+          navigate('/chat', { replace: true });
+        } else {
+          toast.error('Failed to load Google profile');
+        }
+      } catch {
+        toast.error('Google sign-in failed');
+      }
+    });
+
+    return () => {
+      void listenerPromise.then((h) => h.remove());
+    };
+  }, [dispatch, navigate]);
 
   useEffect(() => {
     const token = localStorage.getItem('accessToken');
