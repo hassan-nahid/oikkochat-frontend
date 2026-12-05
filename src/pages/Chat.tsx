@@ -87,6 +87,10 @@ import ConversationRow from '../components/chat/ConversationRow';
 import SidebarUserFooter from '../components/chat/SidebarUserFooter';
 import ChatConversationHeader from '../components/chat/ChatConversationHeader';
 import { HoverReactionBar, MobileMessageActionSheet } from '../components/chat/MessageActionBar';
+import VoiceMessageBubble from '../components/chat/VoiceMessageBubble';
+import CallHistoryCard from '../components/chat/CallHistoryCard';
+import TypingIndicatorPill from '../components/chat/TypingIndicatorPill';
+import ChatComposerBar from '../components/chat/ChatComposerBar';
 import UserAvatar from '../components/ui/UserAvatar';
 import { playMessageSound, showBrowserNotification } from '../lib/notifications';
 import { compressImageIfNeeded } from '../lib/imageCompress';
@@ -1522,62 +1526,24 @@ export default function Chat() {
                         const durText = formatCallLogDuration(callInfo.duration);
 
                         return (
-                          <div
-                            className={`my-2 flex ${isOwn ? 'justify-end' : 'justify-start'}`}
-                          >
-                            <div
-                              className={`flex items-center gap-3 rounded-2xl border px-3.5 py-2.5 ${bgSurface} ${
-                                isMissedOrDeclined
-                                  ? 'border-red-500/30'
-                                  : borderCol
-                              }`}
-                            >
-                              <div
-                                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
-                                  isMissedOrDeclined
-                                    ? 'bg-red-500/15 text-red-400'
-                                    : 'bg-emerald-500/15 text-emerald-400'
-                                }`}
-                              >
-                                {isMissedOrDeclined ? (
-                                  <PhoneMissed className="h-4.5 w-4.5" />
-                                ) : callInfo.callType === 'video' ? (
-                                  <Video className="h-4.5 w-4.5" />
-                                ) : isOwn ? (
-                                  <PhoneOutgoing className="h-4.5 w-4.5" />
-                                ) : (
-                                  <PhoneIncoming className="h-4.5 w-4.5" />
-                                )}
-                              </div>
-                              <div className="min-w-0">
-                                <p
-                                  className={`text-xs font-semibold ${
-                                    isMissedOrDeclined ? 'text-red-400' : ''
-                                  }`}
-                                >
-                                  {label}
-                                </p>
-                                <p className={`text-[11px] tabular-nums ${mutedText}`}>
-                                  {durText ? `${durText} • ` : ''}
-                                  {formatTime(msg.createdAt)}
-                                </p>
-                              </div>
-                              {!isActiveGroup && activeDirectFriend && (
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    videoCall.callPeer(
-                                      activeDirectFriend._id,
-                                      callInfo.callType === 'video',
-                                      activeDirectFriend.name
-                                    )
-                                  }
-                                  className="ml-1 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-medium text-emerald-400 transition hover:bg-emerald-500/20"
-                                >
-                                  Call back
-                                </button>
-                              )}
-                            </div>
+                          <div className={`my-2 flex ${isOwn ? 'justify-end' : 'justify-start'}`}>
+                            <CallHistoryCard
+                              title={label}
+                              subtitle={`${durText ? `${durText} · ` : ''}${formatTime(msg.createdAt)}`}
+                              isMissed={isMissedOrDeclined}
+                              isVideo={callInfo.callType === 'video'}
+                              isOutgoing={isOwn}
+                              onCallBack={
+                                !isActiveGroup && activeDirectFriend
+                                  ? () =>
+                                      videoCall.callPeer(
+                                        activeDirectFriend._id,
+                                        callInfo.callType === 'video',
+                                        activeDirectFriend.name
+                                      )
+                                  : undefined
+                              }
+                            />
                           </div>
                         );
                       })()
@@ -1699,7 +1665,11 @@ export default function Chat() {
                                   />
                                 )}
                                 {msg.messageType === 'AUDIO' && (
-                                  <audio src={msg.fileUrl} controls className="h-9 max-w-60" />
+                                  <VoiceMessageBubble
+                                    src={msg.fileUrl}
+                                    durationHint={msg.fileMetadata?.duration}
+                                    isOutgoing={isOwn}
+                                  />
                                 )}
                                 {msg.messageType === 'FILE' && (
                                   <a
@@ -1798,48 +1768,11 @@ export default function Chat() {
               })}
 
               {/* Animated 3-dot Typing Indicator Bubble */}
-              <AnimatePresence>
-                {activeTypingInfo && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 8, scale: 0.96 }}
-                    animate={{ opacity: 1, y: 0, scale: 1 }}
-                    exit={{ opacity: 0, y: 6, scale: 0.96 }}
-                    transition={{ duration: 0.18 }}
-                    className="flex items-end gap-2 justify-start pt-2 pb-1"
-                  >
-                    <UserAvatar
-                      src={!isActiveGroup ? activeDirectFriend?.picture : null}
-                      name={activeDirectFriend?.name || activeConvObj?.name}
-                      className="h-7 w-7"
-                      textClassName="text-[10px]"
-                    />
-                    <div
-                      className={`inline-flex items-center gap-2.5 rounded-2xl rounded-bl-sm border border-emerald-500/30 px-4 py-2.5 shadow-sm ${
-                        darkMode ? 'bg-[#161D2A]' : 'bg-emerald-50/90'
-                      }`}
-                    >
-                      <div className="flex items-center gap-1">
-                        {[0, 1, 2].map((dot) => (
-                          <motion.span
-                            key={dot}
-                            className="h-2 w-2 rounded-full bg-emerald-400"
-                            animate={{ y: [0, -5, 0], opacity: [0.45, 1, 0.45] }}
-                            transition={{
-                              duration: 0.85,
-                              repeat: Infinity,
-                              delay: dot * 0.15,
-                              ease: 'easeInOut',
-                            }}
-                          />
-                        ))}
-                      </div>
-                      <span className="text-xs font-medium text-emerald-400">
-                        {activeTypingInfo}
-                      </span>
-                    </div>
-                  </motion.div>
-                )}
-              </AnimatePresence>
+              {activeTypingInfo && (
+                <div className="flex items-end justify-start gap-2 pb-1 pt-2">
+                  <TypingIndicatorPill label={activeTypingInfo} />
+                </div>
+              )}
             </div>
 
             {/* Floating Scroll-to-Bottom Button */}
@@ -1852,96 +1785,56 @@ export default function Chat() {
                     behavior: 'smooth',
                   });
                 }}
-                className="absolute bottom-20 right-5 z-20 flex h-9 w-9 items-center justify-center rounded-full border border-emerald-500/35 bg-[#131720]/95 text-emerald-400 shadow-lg backdrop-blur-xs transition hover:bg-emerald-600 hover:text-white"
+                className="oikko-glass-strong absolute bottom-24 right-5 z-20 grid h-10 w-10 cursor-pointer place-items-center rounded-full text-[var(--ac)] shadow-xl transition hover:scale-105"
                 title="Scroll to latest messages"
                 aria-label="Scroll to bottom"
               >
-                <ArrowDown className="h-4 w-4" />
+                <ArrowDown className="h-4.5 w-4.5" />
               </button>
             )}
 
-            {/* Reply / Edit Banner */}
-            {(replyingTo || editingMessage) && (
-              <div
-                className={`flex items-center justify-between border-t px-4 py-2 text-xs ${bgSurface} ${borderCol}`}
-              >
-                <div className="min-w-0 flex-1 border-l-2 border-emerald-500 pl-2.5">
-                  <p className="font-semibold text-emerald-500">
-                    {editingMessage ? 'Editing message' : 'Replying to message'}
-                  </p>
-                  <p className={`truncate ${mutedText}`}>
-                    {getMessageDisplayText((editingMessage || replyingTo)!)}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setReplyingTo(null);
-                    setEditingMessage(null);
-                    setMessageInput('');
-                  }}
-                  className={`rounded-lg p-1 ${hoverItem}`}
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            )}
+            <input
+              ref={fileInputRef}
+              type="file"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) setPendingFile(file);
+                e.target.value = '';
+              }}
+            />
 
-            {/* Composer */}
-            <form
+            {/* Floating Glass Composer Bar */}
+            <ChatComposerBar
+              value={messageInput}
+              onChange={handleInputChange}
               onSubmit={handleSendMessage}
-              className={`flex shrink-0 items-center gap-2 border-t px-2.5 sm:px-4 py-2.5 ${bgSurface} ${borderCol}`}
-            >
-              <input
-                ref={fileInputRef}
-                type="file"
-                className="hidden"
-                onChange={(e) => {
-                  const file = e.target.files?.[0];
-                  if (file) setPendingFile(file);
-                  e.target.value = '';
-                }}
-              />
-
-              {!isRecordingVoice && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition ${mutedText} ${hoverItem}`}
-                    title="Attach file, photo, or video"
-                  >
-                    <Paperclip className="h-4.5 w-4.5" />
-                  </button>
-
-                  <input
-                    type="text"
-                    value={messageInput}
-                    onChange={(e) => handleInputChange(e.target.value)}
-                    onPaste={handlePaste}
-                    placeholder={
-                      isE2eeActiveForChat ? 'Write an encrypted message...' : 'Write a message...'
+              onAttachClick={() => fileInputRef.current?.click()}
+              onSendVoice={(audioFile, dur) => uploadAttachment(audioFile, '', dur)}
+              replyBanner={
+                replyingTo
+                  ? {
+                      senderName:
+                        replyingTo.senderId === user?._id
+                          ? 'You'
+                          : typeof replyingTo.sender === 'object' && replyingTo.sender?.name
+                            ? replyingTo.sender.name
+                            : 'Reply',
+                      preview:
+                        getMessageDisplayText(replyingTo) ||
+                        replyingTo.fileName ||
+                        'Attachment',
                     }
-                    className={`min-w-0 flex-1 rounded-xl border px-3.5 py-2 text-sm outline-none focus:border-emerald-500 ${inputBg}`}
-                  />
-                </>
-              )}
-
-              {messageInput.trim() && !isRecordingVoice ? (
-                <button
-                  type="submit"
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white transition hover:bg-emerald-500"
-                  aria-label="Send message"
-                >
-                  <Send className="h-4 w-4" />
-                </button>
-              ) : (
-                <VoiceRecorder
-                  onSendVoice={(audioFile, dur) => uploadAttachment(audioFile, '', dur)}
-                  onRecordingChange={setIsRecordingVoice}
-                />
-              )}
-            </form>
+                  : null
+              }
+              onClearReply={() => setReplyingTo(null)}
+              editingBanner={editingMessage ? getMessageDisplayText(editingMessage) : null}
+              onCancelEdit={() => {
+                setEditingMessage(null);
+                setMessageInput('');
+              }}
+              uploading={isUploading}
+            />
           </>
         )}
       </main>
@@ -1963,6 +1856,16 @@ export default function Chat() {
           onGroupUpdated={(updated) => dispatch(upsertConversation(updated))}
           onLeaveGroup={handleLeaveGroup}
           onOpenLightbox={(media) => setLightboxMedia(media)}
+          onStartAudioCall={
+            !isActiveGroup && activeDirectFriend
+              ? () => videoCall.callPeer(activeDirectFriend._id, false, activeDirectFriend.name)
+              : undefined
+          }
+          onStartVideoCall={
+            !isActiveGroup && activeDirectFriend
+              ? () => videoCall.callPeer(activeDirectFriend._id, true, activeDirectFriend.name)
+              : undefined
+          }
         />
       )}
 
