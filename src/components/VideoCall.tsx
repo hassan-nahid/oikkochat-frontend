@@ -1,18 +1,21 @@
 import { useEffect, useRef, useState } from 'react';
-import UserAvatar from './ui/UserAvatar';
 import {
-  Phone,
-  PhoneOff,
+  Lock,
+  Maximize2,
   Mic,
   MicOff,
+  Minimize2,
+  MonitorUp,
+  Phone,
+  PhoneOff,
+  Smile,
   Video,
   VideoOff,
-  MonitorUp,
-  Minimize2,
-  Maximize2,
-  User,
 } from 'lucide-react';
 import type { CallUser } from '../hooks/useVideoCall';
+import UserAvatar from './ui/UserAvatar';
+import RadialAudioEqualizer from './call/RadialAudioEqualizer';
+import DraggablePipView from './call/DraggablePipView';
 
 interface VideoCallProps {
   stream: MediaStream | null;
@@ -29,6 +32,14 @@ interface VideoCallProps {
   leaveCall: () => void;
   toggleScreenShare: () => void;
 }
+
+interface FloatingReaction {
+  id: number;
+  emoji: string;
+  leftPercent: number;
+}
+
+const CALL_REACTIONS = ['❤️', '🔥', '👏', '😂'];
 
 function formatCallDuration(seconds: number): string {
   const m = Math.floor(seconds / 60);
@@ -54,12 +65,16 @@ export default function VideoCall({
   const [isMuted, setIsMuted] = useState(false);
   const [isVideoOff, setIsVideoOff] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
+  const [reactions, setReactions] = useState<FloatingReaction[]>([]);
 
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const remoteAudioRef = useRef<HTMLAudioElement>(null);
+  const reactionIdRef = useRef(0);
 
-  const isVisible = Boolean((callUser?.isReceivingCall && !callAccepted) || isCalling || callAccepted);
+  const isVisible = Boolean(
+    (callUser?.isReceivingCall && !callAccepted) || isCalling || callAccepted
+  );
 
   // Attach local video preview whenever stream or view mode updates
   useEffect(() => {
@@ -79,7 +94,7 @@ export default function VideoCall({
     }
   }, [userVideo, isVisible, isMinimized, callAccepted, callType]);
 
-  // Always play remote audio through dedicated <audio> element (fixes audio calls & PiP!)
+  // Always play remote audio through dedicated <audio> element (works for audio, video & PiP)
   useEffect(() => {
     const audioEl = remoteAudioRef.current;
     if (audioEl && userVideo) {
@@ -106,39 +121,58 @@ export default function VideoCall({
     setIsVideoOff(next);
   };
 
+  const triggerReaction = () => {
+    const id = ++reactionIdRef.current;
+    const emoji = CALL_REACTIONS[Math.floor(Math.random() * CALL_REACTIONS.length)];
+    const leftPercent = 38 + Math.random() * 24;
+    setReactions((prev) => [...prev, { id, emoji, leftPercent }]);
+    window.setTimeout(() => {
+      setReactions((prev) => prev.filter((r) => r.id !== id));
+    }, 2200);
+  };
+
   if (!isVisible) return null;
 
   const displayName = callUser?.name || calleeName || 'Contact';
 
-  // Dedicated always-mounted remote audio player (works for audio calls, video calls, and PiP)
+  // Always-mounted dedicated remote audio player
   const remoteAudioElement = (
     <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
   );
 
-  // Floating Picture-in-Picture mini-window during active call
+  // Minimized floating PiP card
   if (isMinimized && callAccepted) {
     return (
       <>
         {remoteAudioElement}
-        <div className="fixed bottom-20 right-4 z-50 w-56 overflow-hidden rounded-2xl border border-zinc-700 bg-[#131720] shadow-2xl">
-          <div className="relative h-36 bg-[#0B0E14]">
+        <div className="oikko-glass-strong fixed bottom-20 right-4 z-50 w-56 overflow-hidden rounded-[24px] shadow-2xl">
+          <div className="relative h-36 bg-[#05070a]">
             {callType === 'video' && userVideo ? (
-              <video ref={remoteVideoRef} playsInline autoPlay muted className="h-full w-full object-cover" />
+              <video
+                ref={remoteVideoRef}
+                playsInline
+                autoPlay
+                muted
+                className="h-full w-full object-cover"
+              />
             ) : (
-              <div className="flex h-full flex-col items-center justify-center text-zinc-200">
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
-                  <User className="h-6 w-6" />
-                </div>
-                <p className="mt-1.5 text-xs font-medium">{displayName}</p>
+              <div className="flex h-full flex-col items-center justify-center text-[#eef3f6]">
+                <UserAvatar
+                  src={callUser?.picture}
+                  name={displayName}
+                  className="h-12 w-12"
+                  textClassName="text-sm"
+                />
+                <p className="mt-1.5 text-xs font-bold">{displayName}</p>
               </div>
             )}
-            <div className="absolute left-2 top-2 rounded-md bg-black/60 px-2 py-0.5 text-[11px] font-medium text-emerald-400 tabular-nums">
+            <div className="absolute left-2.5 top-2.5 rounded-full bg-black/60 px-2.5 py-0.5 font-mono text-[11px] font-bold text-[var(--ac)] tabular-nums backdrop-blur-sm">
               {formatCallDuration(callDuration)}
             </div>
             <button
               type="button"
               onClick={() => setIsMinimized(false)}
-              className="absolute right-2 top-2 rounded-lg bg-black/60 p-1.5 text-white hover:bg-black/80"
+              className="absolute right-2.5 top-2.5 grid h-7 w-7 cursor-pointer place-items-center rounded-xl bg-black/60 text-white hover:bg-black/80"
               title="Expand call"
             >
               <Maximize2 className="h-3.5 w-3.5" />
@@ -148,14 +182,16 @@ export default function VideoCall({
             <button
               type="button"
               onClick={toggleMute}
-              className={`rounded-full p-2 text-white ${isMuted ? 'bg-red-500' : 'bg-zinc-700 hover:bg-zinc-600'}`}
+              className={`grid h-9 w-9 cursor-pointer place-items-center rounded-full transition ${
+                isMuted ? 'bg-white text-[#05070a]' : 'bg-white/10 text-white hover:bg-white/20'
+              }`}
             >
               {isMuted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
             </button>
             <button
               type="button"
               onClick={leaveCall}
-              className="rounded-full bg-red-600 p-2 text-white hover:bg-red-500"
+              className="grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-[#ff6b7d] text-white hover:brightness-110"
             >
               <PhoneOff className="h-4 w-4" />
             </button>
@@ -168,128 +204,133 @@ export default function VideoCall({
   return (
     <>
       {remoteAudioElement}
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 backdrop-blur-md p-3 sm:p-6">
-        <div className="relative flex h-full max-h-[680px] w-full max-w-4xl flex-col overflow-hidden rounded-3xl border border-zinc-800 bg-[#0B0E14] text-zinc-100 shadow-2xl">
-          {/* Top bar */}
-          <div className="z-10 flex items-center justify-between border-b border-zinc-800/80 bg-[#131720]/90 px-5 py-3.5">
-            <div className="flex items-center gap-3">
-              <span className="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse" />
-              <div>
-                <h3 className="text-sm font-semibold">{displayName}</h3>
-                <p className="text-xs text-zinc-400 tabular-nums">
-                  {callAccepted
-                    ? `${callType === 'video' ? 'Video' : 'Audio'} call • ${formatCallDuration(callDuration)}`
-                    : isCalling
-                      ? 'Ringing...'
-                      : `Incoming ${callType} call`}
-                </p>
-              </div>
-            </div>
+      <div className="animate-oikko-fade fixed inset-0 z-[100] h-[100dvh] overflow-hidden bg-[#05070a] text-[#eef3f6]">
+        {/* Ambient Animated Call Aura */}
+        <div
+          aria-hidden="true"
+          className="animate-oikko-float pointer-events-none absolute -inset-[20%] blur-[30px]"
+          style={{
+            background:
+              'radial-gradient(40% 40% at 50% 45%, color-mix(in srgb, var(--ac) 28%, transparent), transparent 70%), radial-gradient(50% 50% at 15% 90%, rgba(27,63,154,0.42), transparent 70%), radial-gradient(40% 40% at 90% 10%, rgba(75,42,154,0.36), transparent 70%)',
+          }}
+        />
 
-            {callAccepted && (
+        {/* Fullscreen Remote Video Feed when Video Call is Live */}
+        {callAccepted && callType === 'video' && userVideo && (
+          <video
+            ref={remoteVideoRef}
+            playsInline
+            autoPlay
+            muted
+            className="absolute inset-0 z-10 h-full w-full object-cover"
+          />
+        )}
+
+        {/* Top Floating Glass Status Pills */}
+        <div className="absolute left-0 right-0 top-[max(18px,env(safe-area-inset-top))] z-20 flex items-center justify-center gap-2.5 px-4">
+          <span className="oikko-glass inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold text-[var(--ac)]">
+            <Lock className="h-3.5 w-3.5" />
+            End-to-end encrypted
+          </span>
+          <span className="oikko-glass inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-bold text-[#eef3f6]">
+            <span className="flex h-3.5 items-end gap-[2px]">
+              <i className="block h-[5px] w-[3px] rounded-xs bg-[var(--ac)]" />
+              <i className="block h-[8px] w-[3px] rounded-xs bg-[var(--ac)]" />
+              <i className="block h-[11px] w-[3px] rounded-xs bg-[var(--ac)]" />
+              <i className="block h-[14px] w-[3px] rounded-xs bg-[var(--ac)]" />
+            </span>
+            HD
+          </span>
+          {callAccepted && (
+            <button
+              type="button"
+              onClick={() => setIsMinimized(true)}
+              aria-label="Minimize call"
+              title="Minimize to PiP"
+              className="oikko-glass grid h-9 w-9 cursor-pointer place-items-center rounded-full text-[#eef3f6] transition hover:bg-white/[0.14]"
+            >
+              <Minimize2 className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+
+        {/* Center Stage: Incoming Call or Radial Audio Equalizer */}
+        {!(callAccepted && callType === 'video' && userVideo) && (
+          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-1.5 pb-20 text-center">
+            <RadialAudioEqualizer
+              name={displayName}
+              picture={callUser?.picture}
+              live={callAccepted}
+            />
+            <h3 className="text-[30px] font-extrabold tracking-[-0.035em] text-[#eef3f6] sm:text-[34px]">
+              {displayName}
+            </h3>
+            <p
+              className={`text-[17px] font-semibold tabular-nums ${
+                callAccepted ? 'text-[var(--ac)]' : 'text-[#8895a1]'
+              }`}
+            >
+              {callAccepted
+                ? formatCallDuration(callDuration)
+                : callUser?.isReceivingCall
+                  ? `Incoming ${callType === 'video' ? 'video' : 'voice'} call…`
+                  : 'Ringing…'}
+            </p>
+          </div>
+        )}
+
+        {/* Draggable Self Video PiP */}
+        {stream && callType === 'video' && (callAccepted || isCalling) && (
+          <DraggablePipView videoRef={localVideoRef} isVideoOff={isVideoOff} />
+        )}
+
+        {/* Floating Emoji Reactions */}
+        {reactions.map((r) => (
+          <div
+            key={r.id}
+            aria-hidden="true"
+            className="animate-oikko-rise pointer-events-none absolute bottom-32 z-30 text-[38px]"
+            style={{ left: `${r.leftPercent}%` }}
+          >
+            {r.emoji}
+          </div>
+        ))}
+
+        {/* Bottom Floating Glass Control Dock */}
+        <div className="oikko-glass absolute bottom-[calc(24px+env(safe-area-inset-bottom,0px))] left-1/2 z-30 flex max-w-[calc(100vw-16px)] -translate-x-1/2 items-center gap-2 rounded-[36px] p-2.5 sm:gap-2.5">
+          {callUser?.isReceivingCall && !callAccepted ? (
+            <>
               <button
                 type="button"
-                onClick={() => setIsMinimized(true)}
-                className="rounded-xl border border-zinc-700 p-2 text-zinc-300 hover:bg-zinc-800"
-                title="Minimize to PiP"
+                onClick={rejectCall}
+                aria-label="Decline call"
+                className="flex h-[54px] cursor-pointer items-center gap-2 rounded-full bg-[#ff6b7d] px-6 text-sm font-extrabold text-white shadow-[0_10px_30px_rgba(255,107,125,0.45)] transition hover:brightness-110"
               >
-                <Minimize2 className="h-4 w-4" />
+                <PhoneOff className="h-5 w-5" />
+                <span>Decline</span>
               </button>
-            )}
-          </div>
-
-          {/* Main call stage */}
-          <div className="relative flex flex-1 items-center justify-center overflow-hidden bg-[#0B0E14]">
-            {/* Incoming call screen */}
-            {callUser?.isReceivingCall && !callAccepted ? (
-              <div className="flex flex-col items-center gap-5 p-6 text-center">
-                <UserAvatar
-                  src={callUser?.picture}
-                  name={displayName}
-                  className="h-24 w-24 border-2 border-emerald-500/40"
-                  textClassName="text-2xl"
-                />
-                <div>
-                  <h2 className="text-2xl font-semibold">{displayName}</h2>
-                  <p className="mt-1 text-sm text-zinc-400">
-                    Incoming {callType === 'video' ? 'Video' : 'Voice'} Call...
-                  </p>
-                </div>
-                <div className="mt-2 flex items-center gap-6">
-                  <button
-                    type="button"
-                    onClick={rejectCall}
-                    className="flex h-14 w-14 items-center justify-center rounded-full bg-red-600 text-white shadow-lg hover:bg-red-500"
-                    aria-label="Decline call"
-                  >
-                    <PhoneOff className="h-6 w-6" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={answerCall}
-                    className="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-600 text-white shadow-lg hover:bg-emerald-500 animate-bounce"
-                    aria-label="Accept call"
-                  >
-                    <Phone className="h-6 w-6" />
-                  </button>
-                </div>
-              </div>
-            ) : (
-              <>
-                {/* Remote stream */}
-                {callAccepted && callType === 'video' && userVideo ? (
-                  <video
-                    ref={remoteVideoRef}
-                    playsInline
-                    autoPlay
-                    muted
-                    className="h-full w-full object-cover"
-                  />
-                ) : (
-                  <div className="flex flex-col items-center gap-3 text-zinc-300">
-                    <UserAvatar
-                      src={callUser?.picture}
-                      name={displayName}
-                      className={`h-24 w-24 border-2 ${
-                        callAccepted ? 'border-emerald-500/50' : 'border-zinc-700 animate-pulse'
-                      }`}
-                      textClassName="text-2xl"
-                    />
-                    <p className="text-lg font-medium">{displayName}</p>
-                    <p className="text-xs text-zinc-400 tabular-nums">
-                      {callAccepted
-                        ? `Connected • ${formatCallDuration(callDuration)}`
-                        : 'Calling...'}
-                    </p>
-                  </div>
-                )}
-
-                {/* Local self-view PiP */}
-                {stream && callType === 'video' && (
-                  <div className="absolute bottom-4 right-4 h-36 w-28 sm:h-40 sm:w-52 overflow-hidden rounded-2xl border border-zinc-700 bg-zinc-900 shadow-xl">
-                    <video
-                      ref={localVideoRef}
-                      playsInline
-                      muted
-                      autoPlay
-                      className="h-full w-full object-cover -scale-x-100"
-                    />
-                  </div>
-                )}
-              </>
-            )}
-          </div>
-
-          {/* Bottom controls */}
-          {(callAccepted || isCalling) && (
-            <div className="flex items-center justify-center gap-4 border-t border-zinc-800/80 bg-[#131720] px-6 py-4">
+              <button
+                type="button"
+                onClick={answerCall}
+                aria-label="Accept call"
+                className="oikko-btn-primary flex h-[54px] cursor-pointer items-center gap-2 rounded-full px-6 text-sm font-extrabold"
+              >
+                <Phone className="h-5 w-5" />
+                <span>Accept</span>
+              </button>
+            </>
+          ) : (
+            <>
               <button
                 type="button"
                 onClick={toggleMute}
-                className={`flex h-12 w-12 items-center justify-center rounded-full transition ${
-                  isMuted ? 'bg-red-500 text-white' : 'bg-zinc-800 text-zinc-200 hover:bg-zinc-700'
-                }`}
+                aria-label={isMuted ? 'Unmute' : 'Mute'}
                 title={isMuted ? 'Unmute' : 'Mute'}
+                className={`grid h-[52px] w-[52px] cursor-pointer place-items-center rounded-full transition sm:h-[58px] sm:w-[58px] ${
+                  isMuted
+                    ? 'bg-white text-[#111]'
+                    : 'bg-white/[0.1] text-[#eef3f6] hover:bg-white/[0.2]'
+                }`}
               >
                 {isMuted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
               </button>
@@ -299,10 +340,13 @@ export default function VideoCall({
                   <button
                     type="button"
                     onClick={toggleVideo}
-                    className={`flex h-12 w-12 items-center justify-center rounded-full transition ${
-                      isVideoOff ? 'bg-red-500 text-white' : 'bg-zinc-800 text-zinc-200 hover:bg-zinc-700'
-                    }`}
+                    aria-label={isVideoOff ? 'Turn camera on' : 'Turn camera off'}
                     title={isVideoOff ? 'Turn camera on' : 'Turn camera off'}
+                    className={`grid h-[52px] w-[52px] cursor-pointer place-items-center rounded-full transition sm:h-[58px] sm:w-[58px] ${
+                      isVideoOff
+                        ? 'bg-white text-[#111]'
+                        : 'bg-white/[0.1] text-[#eef3f6] hover:bg-white/[0.2]'
+                    }`}
                   >
                     {isVideoOff ? <VideoOff className="h-5 w-5" /> : <Video className="h-5 w-5" />}
                   </button>
@@ -311,12 +355,13 @@ export default function VideoCall({
                     <button
                       type="button"
                       onClick={toggleScreenShare}
-                      className={`hidden sm:flex h-12 w-12 items-center justify-center rounded-full transition ${
-                        isScreenSharing
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-zinc-800 text-zinc-200 hover:bg-zinc-700'
-                      }`}
+                      aria-label="Share screen"
                       title="Share screen"
+                      className={`hidden h-[58px] w-[58px] cursor-pointer place-items-center rounded-full transition sm:grid ${
+                        isScreenSharing
+                          ? 'bg-[var(--ac)] text-[#03140d]'
+                          : 'bg-white/[0.1] text-[#eef3f6] hover:bg-white/[0.2]'
+                      }`}
                     >
                       <MonitorUp className="h-5 w-5" />
                     </button>
@@ -326,13 +371,24 @@ export default function VideoCall({
 
               <button
                 type="button"
+                onClick={triggerReaction}
+                aria-label="Send reaction"
+                title="React"
+                className="grid h-[52px] w-[52px] cursor-pointer place-items-center rounded-full bg-white/[0.1] text-[#eef3f6] transition hover:bg-white/[0.2] sm:h-[58px] sm:w-[58px]"
+              >
+                <Smile className="h-5 w-5" />
+              </button>
+
+              <button
+                type="button"
                 onClick={leaveCall}
-                className="flex h-12 w-14 items-center justify-center rounded-full bg-red-600 text-white hover:bg-red-500"
-                title="End call"
+                aria-label="End call"
+                className="flex h-[52px] cursor-pointer items-center gap-2 rounded-full bg-[#ff6b7d] px-5 text-[15px] font-extrabold text-white shadow-[0_10px_30px_rgba(255,107,125,0.45)] transition hover:brightness-110 sm:h-[58px] sm:px-6 sm:text-base"
               >
                 <PhoneOff className="h-5 w-5" />
+                <span>End</span>
               </button>
-            </div>
+            </>
           )}
         </div>
       </div>
