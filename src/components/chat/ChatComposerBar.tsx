@@ -1,6 +1,5 @@
-import { useRef, useState, type FormEvent } from 'react';
-import { Paperclip, Send, Smile, X } from 'lucide-react';
-import EmojiQuickPicker from './EmojiQuickPicker';
+import { useState, type FormEvent } from 'react';
+import { Paperclip, Send, X } from 'lucide-react';
 import VoiceRecorder from './VoiceRecorder';
 
 interface ReplyBannerData {
@@ -35,17 +34,9 @@ export default function ChatComposerBar({
   disabled = false,
   uploading = false,
 }: ChatComposerBarProps) {
-  const [emojiOpen, setEmojiOpen] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
 
   const hasText = value.trim().length > 0;
-
-  const handleEmojiSelect = (emoji: string) => {
-    onChange(`${value}${emoji}`);
-    setEmojiOpen(false);
-    inputRef.current?.focus();
-  };
 
   return (
     <div className="shrink-0 px-2.5 pb-[max(10px,env(safe-area-inset-bottom))] pt-1 sm:px-4 sm:pb-4">
@@ -91,14 +82,9 @@ export default function ChatComposerBar({
 
       {/* Floating Glass Composer */}
       <form
-        onSubmit={(e) => {
-          setEmojiOpen(false);
-          onSubmit(e);
-        }}
+        onSubmit={onSubmit}
         className="oikko-glass oikko-composer relative flex min-h-[60px] items-center gap-1 rounded-[26px] p-2 transition"
       >
-        <EmojiQuickPicker open={emojiOpen && !isRecording} onSelect={handleEmojiSelect} />
-
         {!isRecording && (
           <>
             <button
@@ -113,7 +99,6 @@ export default function ChatComposerBar({
             </button>
 
             <input
-              ref={inputRef}
               type="text"
               value={value}
               onChange={(e) => onChange(e.target.value)}
@@ -122,20 +107,6 @@ export default function ChatComposerBar({
               autoComplete="off"
               className="min-w-0 flex-1 bg-transparent px-1.5 py-2.5 text-[15px] text-[#eef3f6] placeholder-[#8895a1] outline-none"
             />
-
-            <button
-              type="button"
-              onClick={() => setEmojiOpen((v) => !v)}
-              aria-label="Emoji picker"
-              title="Insert emoji"
-              className={`grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-[14px] transition ${
-                emojiOpen
-                  ? 'bg-white/[0.1] text-[var(--ac)]'
-                  : 'text-[#8895a1] hover:bg-white/[0.08] hover:text-[#eef3f6]'
-              }`}
-            >
-              <Smile className="h-4.5 w-4.5" />
-            </button>
           </>
         )}
 
