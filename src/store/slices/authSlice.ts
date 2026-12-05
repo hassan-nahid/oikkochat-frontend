@@ -3,6 +3,7 @@ import type { PayloadAction } from '@reduxjs/toolkit';
 import api from '../../config/api';
 import type { AuthState, IUser } from '../../types';
 import { initializeSocket, disconnectSocket } from '../../config/socket';
+import { unregisterCapacitorPush } from '../../lib/capacitorPush';
 
 const initialState: AuthState = {
   user: null,
@@ -62,6 +63,7 @@ export const logout = createAsyncThunk(
   'auth/logout',
   async () => {
     try {
+      await unregisterCapacitorPush();
       await api.post('/auth/logout');
     } catch {
       // Clear local session even if server is unreachable

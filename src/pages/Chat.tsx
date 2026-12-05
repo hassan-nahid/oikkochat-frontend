@@ -75,6 +75,7 @@ import {
   showBrowserNotification,
   subscribeToWebPush,
 } from '../lib/notifications';
+import { initCapacitorPush } from '../lib/capacitorPush';
 import { compressImageIfNeeded } from '../lib/imageCompress';
 import {
   computeSafetyNumber,
@@ -303,6 +304,8 @@ export default function Chat() {
     ) {
       void subscribeToWebPush(api);
     }
+
+    void initCapacitorPush();
   }, [dispatch]);
 
   // Helper: derive AES key for current active conversation (direct or group)
