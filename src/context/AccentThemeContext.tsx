@@ -42,35 +42,45 @@ export const CHAT_WALLPAPERS: ChatWallpaper[] = [
   {
     id: 'default',
     name: 'Obsidian',
-    style: {},
+    style: {
+      backgroundColor: '#070b10',
+      backgroundImage:
+        'radial-gradient(70% 55% at 50% 0%, color-mix(in srgb, var(--ac) 14%, transparent), transparent 68%), radial-gradient(60% 50% at 85% 100%, color-mix(in srgb, var(--ac2) 12%, transparent), transparent 70%)',
+    },
     previewStyle: {
-      background: 'linear-gradient(180deg, rgba(255,255,255,0.07), rgba(5,7,10,0.95))',
+      backgroundColor: '#070b10',
+      backgroundImage:
+        'radial-gradient(circle at 50% 0%, color-mix(in srgb, var(--ac) 32%, transparent), transparent 70%)',
     },
   },
   {
     id: 'aurora',
     name: 'Aurora',
     style: {
+      backgroundColor: '#061217',
       backgroundImage:
-        'radial-gradient(60% 50% at 15% 15%, rgba(16,185,129,0.22), transparent 65%), radial-gradient(55% 45% at 85% 85%, rgba(59,130,246,0.22), transparent 65%), radial-gradient(40% 40% at 60% 35%, rgba(139,92,246,0.14), transparent 60%)',
+        'radial-gradient(65% 55% at 15% 15%, rgba(16,185,129,0.28), transparent 65%), radial-gradient(60% 50% at 85% 85%, rgba(59,130,246,0.26), transparent 65%), radial-gradient(45% 45% at 60% 35%, rgba(139,92,246,0.18), transparent 60%)',
     },
     previewStyle: {
-      background:
-        'radial-gradient(circle at 20% 20%, rgba(16,185,129,0.55), transparent 60%), radial-gradient(circle at 80% 80%, rgba(59,130,246,0.55), transparent 60%), #080d14',
+      backgroundColor: '#061217',
+      backgroundImage:
+        'radial-gradient(circle at 20% 20%, rgba(16,185,129,0.6), transparent 60%), radial-gradient(circle at 80% 80%, rgba(59,130,246,0.55), transparent 60%)',
     },
   },
   {
     id: 'cosmos',
     name: 'Cosmos',
     style: {
+      backgroundColor: '#080614',
       backgroundImage:
-        'radial-gradient(rgba(255,255,255,0.14) 1px, transparent 1px), radial-gradient(rgba(167,139,250,0.18) 1px, transparent 1px), radial-gradient(60% 50% at 50% 0%, rgba(88,28,135,0.24), transparent 70%)',
-      backgroundSize: '28px 28px, 44px 44px, 100% 100%',
-      backgroundPosition: '0 0, 14px 14px, 0 0',
+        'radial-gradient(rgba(255,255,255,0.16) 1px, transparent 1px), radial-gradient(rgba(167,139,250,0.22) 1px, transparent 1px), radial-gradient(70% 55% at 50% 0%, rgba(109,40,217,0.34), transparent 70%), radial-gradient(50% 45% at 85% 95%, rgba(59,130,246,0.2), transparent 65%)',
+      backgroundSize: '28px 28px, 44px 44px, 100% 100%, 100% 100%',
+      backgroundPosition: '0 0, 14px 14px, 0 0, 0 0',
     },
     previewStyle: {
-      background:
-        'radial-gradient(rgba(255,255,255,0.35) 1px, transparent 1px), radial-gradient(circle at 50% 0%, rgba(124,58,237,0.55), transparent 70%), #070812',
+      backgroundColor: '#080614',
+      backgroundImage:
+        'radial-gradient(rgba(255,255,255,0.38) 1px, transparent 1px), radial-gradient(circle at 50% 0%, rgba(124,58,237,0.62), transparent 70%)',
       backgroundSize: '12px 12px, 100% 100%',
     },
   },
@@ -78,13 +88,15 @@ export const CHAT_WALLPAPERS: ChatWallpaper[] = [
     id: 'grid',
     name: 'Blueprint',
     style: {
+      backgroundColor: '#070e18',
       backgroundImage:
-        'linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px), radial-gradient(50% 45% at 50% 100%, color-mix(in srgb, var(--ac) 12%, transparent), transparent 70%)',
+        'linear-gradient(rgba(255,255,255,0.045) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.045) 1px, transparent 1px), radial-gradient(65% 55% at 50% 100%, color-mix(in srgb, var(--ac) 20%, transparent), transparent 70%)',
       backgroundSize: '32px 32px, 32px 32px, 100% 100%',
     },
     previewStyle: {
-      background:
-        'linear-gradient(rgba(255,255,255,0.12) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.12) 1px, transparent 1px), #0a1018',
+      backgroundColor: '#070e18',
+      backgroundImage:
+        'linear-gradient(rgba(255,255,255,0.14) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.14) 1px, transparent 1px)',
       backgroundSize: '12px 12px',
     },
   },
@@ -92,11 +104,13 @@ export const CHAT_WALLPAPERS: ChatWallpaper[] = [
     id: 'waves',
     name: 'Waves',
     style: {
-      backgroundImage: `${WAVE_SVG}, radial-gradient(65% 55% at 80% 10%, rgba(45,212,191,0.14), transparent 65%)`,
-      backgroundSize: '120px 60px, 100% 100%',
+      backgroundColor: '#061419',
+      backgroundImage: `${WAVE_SVG}, radial-gradient(70% 55% at 80% 10%, rgba(45,212,191,0.24), transparent 65%), radial-gradient(60% 50% at 15% 90%, rgba(14,165,233,0.18), transparent 65%)`,
+      backgroundSize: '120px 60px, 100% 100%, 100% 100%',
     },
     previewStyle: {
-      background: `${WAVE_SVG}, linear-gradient(135deg, #0b1b22, #071018)`,
+      backgroundColor: '#061419',
+      backgroundImage: `${WAVE_SVG}, linear-gradient(135deg, rgba(45,212,191,0.35), rgba(7,16,24,0.95))`,
       backgroundSize: '60px 30px, 100% 100%',
     },
   },
@@ -104,35 +118,41 @@ export const CHAT_WALLPAPERS: ChatWallpaper[] = [
     id: 'dusk',
     name: 'Dusk',
     style: {
+      backgroundColor: '#140912',
       backgroundImage:
-        'radial-gradient(65% 55% at 15% 85%, rgba(251,146,60,0.2), transparent 65%), radial-gradient(55% 55% at 85% 15%, rgba(244,63,94,0.18), transparent 65%), radial-gradient(50% 50% at 50% 50%, rgba(124,58,237,0.12), transparent 70%)',
+        'radial-gradient(70% 55% at 15% 85%, rgba(251,146,60,0.3), transparent 65%), radial-gradient(60% 55% at 85% 15%, rgba(244,63,94,0.28), transparent 65%), radial-gradient(55% 55% at 50% 50%, rgba(124,58,237,0.18), transparent 70%)',
     },
     previewStyle: {
-      background:
-        'linear-gradient(135deg, rgba(251,146,60,0.5), rgba(244,63,94,0.45), rgba(88,28,135,0.55)), #0b0810',
+      backgroundColor: '#140912',
+      backgroundImage:
+        'linear-gradient(135deg, rgba(251,146,60,0.58), rgba(244,63,94,0.5), rgba(88,28,135,0.58))',
     },
   },
   {
     id: 'ocean',
     name: 'Deep Sea',
     style: {
+      backgroundColor: '#04121c',
       backgroundImage:
-        'radial-gradient(70% 60% at 20% 20%, rgba(14,165,233,0.22), transparent 65%), radial-gradient(60% 55% at 85% 90%, rgba(20,184,166,0.2), transparent 65%)',
+        'radial-gradient(75% 60% at 20% 20%, rgba(14,165,233,0.32), transparent 65%), radial-gradient(65% 55% at 85% 90%, rgba(20,184,166,0.28), transparent 65%)',
     },
     previewStyle: {
-      background:
-        'linear-gradient(145deg, rgba(14,165,233,0.55), rgba(13,148,136,0.45)), #06131c',
+      backgroundColor: '#04121c',
+      backgroundImage:
+        'linear-gradient(145deg, rgba(14,165,233,0.6), rgba(13,148,136,0.5))',
     },
   },
   {
     id: 'hex',
     name: 'Cipher Hex',
     style: {
-      backgroundImage: `${HEX_SVG}, radial-gradient(55% 55% at 50% 50%, color-mix(in srgb, var(--ac) 9%, transparent), transparent 70%)`,
+      backgroundColor: '#081012',
+      backgroundImage: `${HEX_SVG}, radial-gradient(65% 60% at 50% 45%, color-mix(in srgb, var(--ac) 18%, transparent), transparent 70%)`,
       backgroundSize: '56px 98px, 100% 100%',
     },
     previewStyle: {
-      background: `${HEX_SVG}, linear-gradient(135deg, #0c1718, #080c12)`,
+      backgroundColor: '#081012',
+      backgroundImage: `${HEX_SVG}, radial-gradient(circle at 50% 50%, color-mix(in srgb, var(--ac) 32%, transparent), transparent 70%)`,
       backgroundSize: '28px 49px, 100% 100%',
     },
   },

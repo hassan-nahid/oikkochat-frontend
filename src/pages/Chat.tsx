@@ -1071,10 +1071,11 @@ export default function Chat() {
   const scopedChatStyle = useMemo(
     () =>
       ({
+        ...(activeConversation ? activeChatWallpaper.style : {}),
         '--ac': activeChatTheme.primary,
         '--ac2': activeChatTheme.secondary,
       }) as CSSProperties,
-    [activeChatTheme.primary, activeChatTheme.secondary]
+    [activeConversation, activeChatWallpaper.style, activeChatTheme.primary, activeChatTheme.secondary]
   );
 
   return (
@@ -1280,7 +1281,11 @@ export default function Chat() {
         style={scopedChatStyle}
         className={`${
           activeConversation ? 'flex' : 'hidden lg:flex'
-        } oikko-glass relative min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-none border-0 lg:rounded-[30px] lg:border`}
+        } ${
+          activeConversation
+            ? 'border-white/[0.08] shadow-[0_30px_80px_rgba(0,0,0,0.52)]'
+            : 'oikko-glass'
+        } relative min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-none border-0 transition-[background] duration-300 lg:rounded-[30px] lg:border`}
         onDragOver={(e) => {
           e.preventDefault();
           if (activeConversation) setIsDragging(true);
@@ -1438,16 +1443,15 @@ export default function Chat() {
               </div>
             )}
 
-            {/* Messages Timeline (with per-chat background wallpaper) */}
+            {/* Messages Timeline */}
             <div
               ref={messagesContainerRef}
-              style={activeChatWallpaper.style}
               onScroll={(e) => {
                 const el = e.currentTarget;
                 const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
                 setShowScrollBottom(distFromBottom > 220);
               }}
-              className="flex-1 overflow-y-auto px-3 sm:px-6 py-4 space-y-2 transition-[background] duration-300"
+              className="flex-1 overflow-y-auto px-3 sm:px-6 py-4 space-y-2"
             >
               {paginationMap[activeMessageKey] &&
                 paginationMap[activeMessageKey].page < paginationMap[activeMessageKey].totalPage && (
