@@ -11,6 +11,7 @@ import { getMe, setUser } from './store/slices/authSlice';
 import { updateFriendsList, updateReceivedRequests, updateSentRequests, updateFriendOnlineStatus } from './store/slices/friendsSlice';
 import { addOnlineUser, removeOnlineUser, setOnlineUsers } from './store/slices/chatSlice';
 import { getSocket, initializeSocket } from './config/socket';
+import { clearIncomingCallNotification } from './lib/capacitorPush';
 import type { IUser } from './types';
 
 const App = () => {
@@ -29,7 +30,23 @@ const App = () => {
     void StatusBar.setStyle({ style: Style.Dark }).catch(() => undefined);
 
     const listenerPromise = CapApp.addListener('appUrlOpen', async ({ url }) => {
-      if (!url || !url.startsWith('me.oikko.app://auth/google/callback')) return;
+      if (!url) return;
+
+      // Native Android CallStyle Answer / Decline / Open deep links
+      if (url.startsWith('me.oikko.app://call/')) {
+        void clearIncomingCallNotification();
+        const action = url.replace('me.oikko.app://call/', '').split(/[?#]/)[0];
+        if (action === 'answer' || action === 'decline') {
+          sessionStorage.setItem('oikko_pending_call_action', action);
+          window.dispatchEvent(new CustomEvent('oikko:call-action', { detail: action }));
+        }
+        if (window.location.pathname !== '/chat') {
+          navigate('/chat', { replace: true });
+        }
+        return;
+      }
+
+      if (!url.startsWith('me.oikko.app://auth/google/callback')) return;
 
       try {
         await Browser.close().catch(() => undefined);

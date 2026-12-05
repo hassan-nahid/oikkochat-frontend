@@ -8,6 +8,7 @@ import {
   startIncomingRingtone,
   startOutgoingRingtone,
 } from '../lib/notifications';
+import { clearIncomingCallNotification } from '../lib/capacitorPush';
 
 export interface CallUser {
   isReceivingCall: boolean;
@@ -104,6 +105,7 @@ export const useVideoCall = (socket: Socket | null) => {
   }, [callAccepted, callEnded]);
 
   const resetCallState = useCallback(() => {
+    void clearIncomingCallNotification();
     if (connectionRef.current) {
       connectionRef.current.ontrack = null;
       connectionRef.current.onicecandidate = null;
@@ -380,6 +382,7 @@ export const useVideoCall = (socket: Socket | null) => {
 
   const answerCall = useCallback(async () => {
     if (!socket || !callUser) return;
+    void clearIncomingCallNotification();
     setCallAccepted(true);
     setCallEnded(false);
     setCallDuration(0);
@@ -455,6 +458,32 @@ export const useVideoCall = (socket: Socket | null) => {
       // User cancelled screen share prompt
     }
   }, [isScreenSharing]);
+
+  // Auto-execute Answer / Decline when tapped directly on Android native CallStyle banner
+  useEffect(() => {
+    if (!callUser?.isReceivingCall || callAccepted) return;
+
+    const executeAction = (action: string | null) => {
+      if (!action) return;
+      sessionStorage.removeItem('oikko_pending_call_action');
+      void clearIncomingCallNotification();
+      if (action === 'answer') {
+        void answerCall();
+      } else if (action === 'decline') {
+        rejectCall();
+      }
+    };
+
+    executeAction(sessionStorage.getItem('oikko_pending_call_action'));
+
+    const onCallAction = (e: Event) => {
+      const detail = (e as CustomEvent<string>).detail;
+      executeAction(detail);
+    };
+
+    window.addEventListener('oikko:call-action', onCallAction);
+    return () => window.removeEventListener('oikko:call-action', onCallAction);
+  }, [answerCall, callAccepted, callUser, rejectCall]);
 
   return {
     stream,

@@ -79,6 +79,18 @@ export async function initCapacitorPush(): Promise<void> {
 }
 
 /**
+ * Immediately clears any active Android/iOS incoming call notification & ringtone.
+ */
+export async function clearIncomingCallNotification(): Promise<void> {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    await PushNotifications.removeAllDeliveredNotifications();
+  } catch {
+    // Non-blocking
+  }
+}
+
+/**
  * Unregisters the current device's FCM token from the backend on logout.
  */
 export async function unregisterCapacitorPush(): Promise<void> {
