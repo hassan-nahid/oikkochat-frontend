@@ -1073,6 +1073,62 @@ export default function Chat() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
+  // Android hardware back button handler (Capacitor)
+  useEffect(() => {
+    const handleAndroidBack = (e: Event) => {
+      if (lightboxMedia) {
+        e.preventDefault();
+        setLightboxMedia(null);
+      } else if (actionSheetMsg) {
+        e.preventDefault();
+        setActionSheetMsg(null);
+      } else if (showPalette) {
+        e.preventDefault();
+        setShowPalette(false);
+      } else if (showAddFriend) {
+        e.preventDefault();
+        setShowAddFriend(false);
+      } else if (showCreateGroup) {
+        e.preventDefault();
+        setShowCreateGroup(false);
+      } else if (showProfileSettings) {
+        e.preventDefault();
+        setShowProfileSettings(false);
+      } else if (forwardingMsg) {
+        e.preventDefault();
+        setForwardingMsg(null);
+      } else if (pendingFile) {
+        e.preventDefault();
+        setPendingFile(null);
+      } else if (showInfoDrawer) {
+        e.preventDefault();
+        setShowInfoDrawer(false);
+      } else if (activeConversation) {
+        e.preventDefault();
+        dispatch(setActiveConversation(null));
+      } else if (sidebarTab !== 'chats') {
+        e.preventDefault();
+        setSidebarTab('chats');
+      }
+    };
+
+    window.addEventListener('oikko:android-back', handleAndroidBack);
+    return () => window.removeEventListener('oikko:android-back', handleAndroidBack);
+  }, [
+    actionSheetMsg,
+    activeConversation,
+    dispatch,
+    forwardingMsg,
+    lightboxMedia,
+    pendingFile,
+    showAddFriend,
+    showCreateGroup,
+    showInfoDrawer,
+    showPalette,
+    showProfileSettings,
+    sidebarTab,
+  ]);
+
   const handleLogout = async () => {
     await dispatch(logout());
     navigate('/login');

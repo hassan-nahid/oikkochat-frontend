@@ -22,6 +22,18 @@ export async function initCapacitorPush(): Promise<void> {
       }
     });
 
+    // 1b. Android hardware back button: close open modals/drawer/chat before minimizing app
+    await CapApp.addListener('backButton', ({ canGoBack }) => {
+      const ev = new CustomEvent('oikko:android-back', { cancelable: true });
+      const handled = !window.dispatchEvent(ev);
+      if (handled) return;
+      if (canGoBack) {
+        window.history.back();
+      } else {
+        void CapApp.minimizeApp();
+      }
+    });
+
     // 2. Request native OS push permission
     let permStatus = await PushNotifications.checkPermissions();
     if (permStatus.receive === 'prompt') {
