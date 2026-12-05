@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { Socket } from 'socket.io-client';
 import { useAppSelector } from './useRedux';
 import { initializeSocket, disconnectSocket, getSocket, subscribeSocket } from '../config/socket';
-import { refreshAccessToken } from '../config/api';
+import { ensureFreshAccessToken, refreshAccessToken } from '../config/api';
 
 export const useSocket = (): Socket | null => {
   const { isAuthenticated } = useAppSelector((state) => state.auth);
@@ -35,9 +35,16 @@ export const useSocket = (): Socket | null => {
     }
 
     const s = initializeSocket(token);
-    if (!s.connected) {
-      s.connect();
-    }
+
+    // Ensure token is fresh before connecting (critical when resuming PWA or Capacitor app)
+    void ensureFreshAccessToken().then((fresh) => {
+      if (fresh) {
+        s.auth = { token: fresh };
+      }
+      if (!s.connected) {
+        s.connect();
+      }
+    });
 
     // Automatically refresh JWT if socket rejects stale token on reconnect
     let refreshing = false;
@@ -53,16 +60,23 @@ export const useSocket = (): Socket | null => {
       }
     };
 
-    // Reconnect immediately when mobile PWA resumes from background or network returns
-    const handleResume = () => {
+    // Proactively refresh expiring token & reconnect when mobile PWA / Capacitor resumes
+    const handleResume = async () => {
       if (document.visibilityState === 'hidden') return;
-      const latestToken = localStorage.getItem('accessToken');
-      if (!latestToken) return;
-      s.auth = { token: latestToken };
+      const freshToken = await ensureFreshAccessToken();
+      if (!freshToken) return;
+      s.auth = { token: freshToken };
       if (!s.connected) {
         s.connect();
       }
     };
+
+    // Periodic silent refresh check while app stays open
+    const refreshInterval = window.setInterval(() => {
+      if (document.visibilityState !== 'hidden') {
+        void ensureFreshAccessToken();
+      }
+    }, 10 * 60 * 1000);
 
     s.on('connect_error', handleConnectError);
     document.addEventListener('visibilitychange', handleResume);
@@ -70,6 +84,7 @@ export const useSocket = (): Socket | null => {
     window.addEventListener('focus', handleResume);
 
     return () => {
+      window.clearInterval(refreshInterval);
       s.off('connect_error', handleConnectError);
       document.removeEventListener('visibilitychange', handleResume);
       window.removeEventListener('online', handleResume);
