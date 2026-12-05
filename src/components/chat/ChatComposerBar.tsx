@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Paperclip, Send, X } from 'lucide-react';
 import VoiceRecorder from './VoiceRecorder';
 
@@ -35,8 +35,16 @@ export default function ChatComposerBar({
   uploading = false,
 }: ChatComposerBarProps) {
   const [isRecording, setIsRecording] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
 
   const hasText = value.trim().length > 0;
+
+  const handleFormSubmit = (e: FormEvent) => {
+    onSubmit(e);
+    window.requestAnimationFrame(() => {
+      inputRef.current?.focus();
+    });
+  };
 
   return (
     <div className="shrink-0 px-2.5 pb-[max(10px,env(safe-area-inset-bottom))] pt-1 sm:px-4 sm:pb-4">
@@ -82,7 +90,7 @@ export default function ChatComposerBar({
 
       {/* Floating Glass Composer */}
       <form
-        onSubmit={onSubmit}
+        onSubmit={handleFormSubmit}
         className="oikko-glass oikko-composer relative flex min-h-[60px] items-center gap-1 rounded-[26px] p-2 transition"
       >
         {!isRecording && (
@@ -99,7 +107,9 @@ export default function ChatComposerBar({
             </button>
 
             <input
+              ref={inputRef}
               type="text"
+              enterKeyHint="send"
               value={value}
               onChange={(e) => onChange(e.target.value)}
               disabled={disabled}
@@ -113,6 +123,8 @@ export default function ChatComposerBar({
         {hasText || editingBanner ? (
           <button
             type="submit"
+            onPointerDown={(e) => e.preventDefault()}
+            onMouseDown={(e) => e.preventDefault()}
             disabled={disabled || uploading}
             aria-label="Send message"
             className="oikko-btn-primary grid h-[44px] w-[44px] shrink-0 cursor-pointer place-items-center rounded-[16px] active:scale-95 disabled:opacity-40"
