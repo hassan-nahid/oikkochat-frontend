@@ -8,7 +8,6 @@ import {
   MonitorUp,
   Phone,
   PhoneOff,
-  Smile,
   Video,
   VideoOff,
 } from 'lucide-react';
@@ -32,14 +31,6 @@ interface VideoCallProps {
   leaveCall: () => void;
   toggleScreenShare: () => void;
 }
-
-interface FloatingReaction {
-  id: number;
-  emoji: string;
-  leftPercent: number;
-}
-
-const CALL_REACTIONS = ['❤️', '🔥', '👏', '😂'];
 
 function formatCallDuration(seconds: number): string {
   const m = Math.floor(seconds / 60);
@@ -66,12 +57,10 @@ export default function VideoCall({
   const [isVideoOff, setIsVideoOff] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
   const [fillVideo, setFillVideo] = useState(false);
-  const [reactions, setReactions] = useState<FloatingReaction[]>([]);
 
   const localVideoRef = useRef<HTMLVideoElement>(null);
   const remoteVideoRef = useRef<HTMLVideoElement>(null);
   const remoteAudioRef = useRef<HTMLAudioElement>(null);
-  const reactionIdRef = useRef(0);
 
   const isVisible = Boolean(
     (callUser?.isReceivingCall && !callAccepted) || isCalling || callAccepted
@@ -120,16 +109,6 @@ export default function VideoCall({
       track.enabled = !next;
     });
     setIsVideoOff(next);
-  };
-
-  const triggerReaction = () => {
-    const id = ++reactionIdRef.current;
-    const emoji = CALL_REACTIONS[Math.floor(Math.random() * CALL_REACTIONS.length)];
-    const leftPercent = 38 + Math.random() * 24;
-    setReactions((prev) => [...prev, { id, emoji, leftPercent }]);
-    window.setTimeout(() => {
-      setReactions((prev) => prev.filter((r) => r.id !== id));
-    }, 2200);
   };
 
   if (!isVisible) return null;
@@ -299,18 +278,6 @@ export default function VideoCall({
           <DraggablePipView videoRef={localVideoRef} isVideoOff={isVideoOff} />
         )}
 
-        {/* Floating Emoji Reactions */}
-        {reactions.map((r) => (
-          <div
-            key={r.id}
-            aria-hidden="true"
-            className="animate-oikko-rise pointer-events-none absolute bottom-32 z-30 text-[38px]"
-            style={{ left: `${r.leftPercent}%` }}
-          >
-            {r.emoji}
-          </div>
-        ))}
-
         {/* Bottom Floating Glass Control Dock */}
         <div className="oikko-glass absolute bottom-[calc(24px+env(safe-area-inset-bottom,0px))] left-1/2 z-30 flex max-w-[calc(100vw-16px)] -translate-x-1/2 items-center gap-2 rounded-[36px] p-2.5 sm:gap-2.5">
           {callUser?.isReceivingCall && !callAccepted ? (
@@ -383,16 +350,6 @@ export default function VideoCall({
                   )}
                 </>
               )}
-
-              <button
-                type="button"
-                onClick={triggerReaction}
-                aria-label="Send reaction"
-                title="React"
-                className="grid h-[52px] w-[52px] cursor-pointer place-items-center rounded-full bg-white/[0.1] text-[#eef3f6] transition hover:bg-white/[0.2] sm:h-[58px] sm:w-[58px]"
-              >
-                <Smile className="h-5 w-5" />
-              </button>
 
               <button
                 type="button"
