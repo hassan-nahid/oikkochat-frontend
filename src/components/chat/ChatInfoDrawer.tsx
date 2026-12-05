@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import {
   Check,
   Clock,
@@ -21,9 +21,11 @@ import type { IConversation, IMessage, IUser } from '../../types';
 import UserAvatar from '../ui/UserAvatar';
 import SafetyCodeGrid from './SafetyCodeGrid';
 import ChatThemePicker from './ChatThemePicker';
+import { useAccentTheme } from '../../context/AccentThemeContext';
 
 interface ChatInfoDrawerProps {
   isOpen: boolean;
+  chatId?: string | null;
   darkMode?: boolean;
   isActiveGroup: boolean;
   activeConvObj: IConversation | null;
@@ -47,6 +49,7 @@ function getParticipantUser(p: string | IUser): IUser | null {
 
 export default function ChatInfoDrawer({
   isOpen,
+  chatId,
   isActiveGroup,
   activeConvObj,
   activeDirectFriend,
@@ -68,6 +71,12 @@ export default function ChatInfoDrawer({
   const [groupDescDraft, setGroupDescDraft] = useState('');
   const [showAddMember, setShowAddMember] = useState(false);
   const [busyAction, setBusyAction] = useState(false);
+  const { getChatTheme } = useAccentTheme();
+  const scopedTheme = getChatTheme(chatId);
+  const scopedStyle = {
+    '--ac': scopedTheme.primary,
+    '--ac2': scopedTheme.secondary,
+  } as CSSProperties;
 
   const isCurrentUserAdmin = Boolean(
     isActiveGroup && activeConvObj?.admins?.includes(currentUserId)
@@ -208,7 +217,10 @@ export default function ChatInfoDrawer({
         className="fixed inset-0 z-30 bg-[#020507]/65 backdrop-blur-sm xl:hidden"
       />
 
-      <aside className="oikko-glass-strong xl:oikko-glass fixed inset-0 z-40 flex flex-col overflow-hidden text-[#eef3f6] sm:inset-y-3.5 sm:left-auto sm:right-3.5 sm:w-[320px] sm:rounded-[30px] xl:static xl:z-auto xl:w-[312px] xl:shrink-0 xl:rounded-[30px]">
+      <aside
+        style={scopedStyle}
+        className="oikko-glass-strong xl:oikko-glass fixed inset-0 z-40 flex flex-col overflow-hidden text-[#eef3f6] sm:inset-y-3.5 sm:left-auto sm:right-3.5 sm:w-[320px] sm:rounded-[30px] xl:static xl:z-auto xl:w-[312px] xl:shrink-0 xl:rounded-[30px]"
+      >
         {/* Close & Tabs Header */}
         <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3">
           <div className="flex items-center gap-1">
@@ -375,10 +387,12 @@ export default function ChatInfoDrawer({
                 )}
               </div>
 
-              {/* Chat Accent Theme Picker */}
+              {/* Per-Chat Theme & Background Wallpaper Picker */}
               <div className="mt-6 border-t border-white/[0.08] pt-5">
-                <h4 className="mb-3 text-[13px] font-bold text-[#8895a1]">Chat theme</h4>
-                <ChatThemePicker />
+                <h4 className="mb-3 text-[13px] font-bold text-[#8895a1]">
+                  Chat theme &amp; background
+                </h4>
+                <ChatThemePicker chatId={chatId} showWallpapers />
               </div>
 
               {/* Disappearing Messages Timer */}

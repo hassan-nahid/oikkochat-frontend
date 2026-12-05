@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useCallback, useMemo } from 'react';
+import { useEffect, useState, useRef, useCallback, useMemo, type CSSProperties } from 'react';
 import { useNavigate } from 'react-router';
 import {
   ArrowDown,
@@ -68,6 +68,7 @@ import CallHistoryCard from '../components/chat/CallHistoryCard';
 import TypingIndicatorPill from '../components/chat/TypingIndicatorPill';
 import ChatComposerBar from '../components/chat/ChatComposerBar';
 import UserAvatar from '../components/ui/UserAvatar';
+import { useAccentTheme } from '../context/AccentThemeContext';
 import { playMessageSound, showBrowserNotification } from '../lib/notifications';
 import { compressImageIfNeeded } from '../lib/imageCompress';
 import {
@@ -205,6 +206,7 @@ export default function Chat() {
 
   const socket = useSocket();
   const videoCall = useVideoCall(socket);
+  const { getChatTheme, getChatWallpaper } = useAccentTheme();
 
   // Resolve active conversation object or direct friend fallback
   const activeConvObj = useMemo<IConversation | null>(() => {
@@ -1064,6 +1066,17 @@ export default function Chat() {
     [conversations]
   );
 
+  const activeChatTheme = getChatTheme(activeMessageKey);
+  const activeChatWallpaper = getChatWallpaper(activeMessageKey);
+  const scopedChatStyle = useMemo(
+    () =>
+      ({
+        '--ac': activeChatTheme.primary,
+        '--ac2': activeChatTheme.secondary,
+      }) as CSSProperties,
+    [activeChatTheme.primary, activeChatTheme.secondary]
+  );
+
   return (
     <div className="fixed inset-0 z-10 flex h-[100dvh] w-full gap-0 overflow-hidden bg-transparent p-0 pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] text-[#eef3f6] lg:gap-3.5 lg:p-3.5">
       {/* Left Floating Glass Panel: Conversations, Friends & Requests */}
@@ -1261,9 +1274,10 @@ export default function Chat() {
         />
       </section>
 
-      {/* Center Floating Glass Panel: Active Conversation */}
+      {/* Center Floating Glass Panel: Active Conversation (scoped per-chat theme & wallpaper) */}
       <main
         onPaste={handlePaste}
+        style={scopedChatStyle}
         className={`${
           activeConversation ? 'flex' : 'hidden lg:flex'
         } oikko-glass relative min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-none border-0 lg:rounded-[30px] lg:border`}
@@ -1424,15 +1438,16 @@ export default function Chat() {
               </div>
             )}
 
-            {/* Messages Timeline */}
+            {/* Messages Timeline (with per-chat background wallpaper) */}
             <div
               ref={messagesContainerRef}
+              style={activeChatWallpaper.style}
               onScroll={(e) => {
                 const el = e.currentTarget;
                 const distFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
                 setShowScrollBottom(distFromBottom > 220);
               }}
-              className="flex-1 overflow-y-auto px-3 sm:px-6 py-4 space-y-2"
+              className="flex-1 overflow-y-auto px-3 sm:px-6 py-4 space-y-2 transition-[background] duration-300"
             >
               {paginationMap[activeMessageKey] &&
                 paginationMap[activeMessageKey].page < paginationMap[activeMessageKey].totalPage && (
@@ -1817,6 +1832,7 @@ export default function Chat() {
       {activeConversation && user?._id && (
         <ChatInfoDrawer
           isOpen={showInfoDrawer}
+          chatId={activeMessageKey}
           darkMode={darkMode}
           isActiveGroup={isActiveGroup}
           activeConvObj={activeConvObj}
