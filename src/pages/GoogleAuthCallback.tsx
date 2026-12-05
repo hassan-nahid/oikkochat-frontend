@@ -74,16 +74,19 @@ export default function GoogleAuthCallback() {
   }, [dispatch, navigate]);
 
   return (
-    <div className="flex min-h-[calc(100vh-4rem)] flex-col items-center justify-center bg-[#0B0E14] px-4 text-zinc-100">
-      <div className="flex flex-col items-center rounded-2xl border border-white/[0.09] bg-[#131720] px-8 py-10 text-center shadow-2xl">
-        <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-emerald-500/25 bg-emerald-500/10 text-emerald-400">
+    <div className="flex min-h-[calc(100vh-5rem)] flex-col items-center justify-center px-4 text-[#eef3f6]">
+      <div className="oikko-glass flex flex-col items-center rounded-[30px] px-9 py-10 text-center">
+        <div
+          className="grid h-13 w-13 place-items-center rounded-2xl text-[var(--ac)]"
+          style={{ background: 'color-mix(in srgb, var(--ac) 12%, transparent)' }}
+        >
           <ShieldCheck className="h-6 w-6" />
         </div>
-        <div className="mt-4 flex items-center gap-2 text-sm font-semibold text-white">
-          <Loader2 className="h-4 w-4 animate-spin text-emerald-400" />
-          <span>Completing Google sign-in...</span>
+        <div className="mt-4 flex items-center gap-2 text-sm font-bold text-[#eef3f6]">
+          <Loader2 className="h-4 w-4 animate-spin text-[var(--ac)]" />
+          <span>Completing Google sign-in…</span>
         </div>
-        <p className="mt-1.5 text-xs text-zinc-400">
+        <p className="mt-1.5 text-xs text-[#8895a1]">
           Securing your session and encryption keys
         </p>
       </div>
