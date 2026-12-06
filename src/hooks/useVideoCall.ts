@@ -86,6 +86,9 @@ export const useVideoCall = (socket: Socket | null) => {
   const activePeerIdRef = useRef<string | null>(null);
   const pendingIceCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
   const iceDisconnectTimerRef = useRef<number | null>(null);
+  const isInitiatorRef = useRef(false);
+  const renegotiatingRef = useRef(false);
+  const lastIceRestartAtRef = useRef(0);
 
   const { user } = useAppSelector((state) => state.auth);
 
@@ -129,6 +132,9 @@ export const useVideoCall = (socket: Socket | null) => {
     remoteStreamRef.current = null;
     pendingIceCandidatesRef.current = [];
     activePeerIdRef.current = null;
+    isInitiatorRef.current = false;
+    renegotiatingRef.current = false;
+    lastIceRestartAtRef.current = 0;
 
     setStream(null);
     setUserVideo(null);
@@ -273,6 +279,76 @@ export const useVideoCall = (socket: Socket | null) => {
     }
   }, []);
 
+  const triggerIceRestart = useCallback(
+    async (peer: RTCPeerConnection | null, targetUserId: string | null) => {
+      if (!peer || !targetUserId || !socket || !socket.connected) return;
+      if (peer.signalingState !== 'stable') return;
+      if (renegotiatingRef.current) return;
+      const now = Date.now();
+      if (now - lastIceRestartAtRef.current < 8000) return;
+
+      renegotiatingRef.current = true;
+      lastIceRestartAtRef.current = now;
+      try {
+        const offer = await peer.createOffer({ iceRestart: true });
+        await peer.setLocalDescription(offer);
+        socket.emit('call-renegotiate', {
+          to: targetUserId,
+          signal: offer,
+        });
+      } catch {
+        renegotiatingRef.current = false;
+      }
+    },
+    [socket]
+  );
+
+  // Watchdog: detect silent/frozen inbound audio (e.g. carrier CGNAT timeout) and auto-recover via ICE restart
+  useEffect(() => {
+    if (!callAccepted || callEnded) return;
+    let prevAudioBytes = -1;
+    let stalledTicks = 0;
+
+    const interval = window.setInterval(async () => {
+      const peer = connectionRef.current;
+      const peerId = activePeerIdRef.current;
+      if (!peer || !peerId || typeof peer.getStats !== 'function') return;
+
+      try {
+        const stats = await peer.getStats();
+        let currentAudioBytes = -1;
+        stats.forEach((report) => {
+          if (
+            report.type === 'inbound-rtp' &&
+            (report.kind === 'audio' || report.mediaType === 'audio') &&
+            typeof report.bytesReceived === 'number'
+          ) {
+            currentAudioBytes = report.bytesReceived;
+          }
+        });
+
+        if (currentAudioBytes < 0) return;
+
+        if (prevAudioBytes >= 0 && currentAudioBytes === prevAudioBytes) {
+          stalledTicks += 1;
+          // 2 consecutive 4s ticks (8s) of zero incoming audio packets -> recover automatically
+          if (stalledTicks >= 2) {
+            stalledTicks = 0;
+            void reapplyNativeCallAudio();
+            void triggerIceRestart(peer, peerId);
+          }
+        } else {
+          stalledTicks = 0;
+        }
+        prevAudioBytes = currentAudioBytes;
+      } catch {
+        // Ignore getStats failures on older WebViews
+      }
+    }, 4000);
+
+    return () => window.clearInterval(interval);
+  }, [callAccepted, callEnded, triggerIceRestart]);
+
   const attachPeerHandlers = useCallback(
     (peer: RTCPeerConnection, targetUserId: string) => {
       remoteStreamRef.current = new MediaStream();
@@ -308,26 +384,27 @@ export const useVideoCall = (socket: Socket | null) => {
       peer.oniceconnectionstatechange = () => {
         const state = peer.iceConnectionState;
         if (state === 'connected' || state === 'completed') {
+          renegotiatingRef.current = false;
           if (iceDisconnectTimerRef.current) {
             window.clearTimeout(iceDisconnectTimerRef.current);
             iceDisconnectTimerRef.current = null;
           }
         } else if (state === 'disconnected') {
-          // Recover smoothly after brief mobile Wi-Fi <-> 4G handoffs
+          // Recover smoothly after brief mobile Wi-Fi <-> 4G handoffs via real ICE-restart offer
           if (!iceDisconnectTimerRef.current) {
             iceDisconnectTimerRef.current = window.setTimeout(() => {
               iceDisconnectTimerRef.current = null;
               if (peer.iceConnectionState === 'disconnected') {
-                peer.restartIce();
+                void triggerIceRestart(peer, targetUserId);
               }
-            }, 3000);
+            }, 2500);
           }
         } else if (state === 'failed') {
-          peer.restartIce();
+          void triggerIceRestart(peer, targetUserId);
         }
       };
     },
-    [socket]
+    [socket, triggerIceRestart]
   );
 
   // Socket signaling listeners
@@ -386,6 +463,48 @@ export const useVideoCall = (socket: Socket | null) => {
       }
     };
 
+    const handleCallRenegotiate = async (data: {
+      from: string;
+      signal: RTCSessionDescriptionInit;
+    }) => {
+      const peer = connectionRef.current;
+      if (!peer || !data?.signal || data.from !== activePeerIdRef.current) return;
+      try {
+        // Resolve glare: callee is polite (rolls back); caller keeps its own offer
+        if (peer.signalingState !== 'stable') {
+          if (isInitiatorRef.current) return;
+          await peer.setLocalDescription({ type: 'rollback' });
+        }
+        await peer.setRemoteDescription(new RTCSessionDescription(data.signal));
+        const answer = await peer.createAnswer();
+        await peer.setLocalDescription(answer);
+        socket.emit('call-renegotiate-answer', {
+          to: data.from,
+          signal: answer,
+        });
+        void reapplyNativeCallAudio();
+      } catch {
+        // Ignore transient renegotiation race
+      }
+    };
+
+    const handleCallRenegotiateAnswer = async (data: {
+      from: string;
+      signal: RTCSessionDescriptionInit;
+    }) => {
+      const peer = connectionRef.current;
+      if (!peer || !data?.signal || data.from !== activePeerIdRef.current) return;
+      try {
+        if (peer.signalingState === 'have-local-offer') {
+          await peer.setRemoteDescription(new RTCSessionDescription(data.signal));
+        }
+      } catch {
+        // Ignore stale answer
+      } finally {
+        renegotiatingRef.current = false;
+      }
+    };
+
     const handleEndCall = () => {
       resetCallState();
     };
@@ -403,6 +522,8 @@ export const useVideoCall = (socket: Socket | null) => {
     socket.on('call-user', handleIncomingCall);
     socket.on('call-accepted', handleCallAccepted);
     socket.on('ice-candidate', handleIceCandidate);
+    socket.on('call-renegotiate', handleCallRenegotiate);
+    socket.on('call-renegotiate-answer', handleCallRenegotiateAnswer);
     socket.on('end-call', handleEndCall);
     socket.on('call-rejected', handleCallRejected);
     socket.on('call-unavailable', handleCallUnavailable);
@@ -411,6 +532,8 @@ export const useVideoCall = (socket: Socket | null) => {
       socket.off('call-user', handleIncomingCall);
       socket.off('call-accepted', handleCallAccepted);
       socket.off('ice-candidate', handleIceCandidate);
+      socket.off('call-renegotiate', handleCallRenegotiate);
+      socket.off('call-renegotiate-answer', handleCallRenegotiateAnswer);
       socket.off('end-call', handleEndCall);
       socket.off('call-rejected', handleCallRejected);
       socket.off('call-unavailable', handleCallUnavailable);
@@ -431,6 +554,7 @@ export const useVideoCall = (socket: Socket | null) => {
       setIsSpeakerOn(isVideo);
       setCalleeName(peerDisplayName);
       activePeerIdRef.current = idToCall;
+      isInitiatorRef.current = true;
 
       const [currentStream, rtcConfig] = await Promise.all([
         streamRef.current ? Promise.resolve(streamRef.current) : setupMediaStream(isVideo),
@@ -493,6 +617,7 @@ export const useVideoCall = (socket: Socket | null) => {
     setCallEnded(false);
     setCallDuration(0);
     activePeerIdRef.current = callUser.from;
+    isInitiatorRef.current = false;
 
     const isVideo = callUser.callType === 'video';
     setIsSpeakerOn(isVideo);
