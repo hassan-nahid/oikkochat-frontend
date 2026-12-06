@@ -108,8 +108,8 @@ export default function AppLockScreen({ open, onUnlock }: AppLockScreenProps) {
   };
 
   return (
-    <div className="oikko-safe-shell fixed inset-0 z-[95] flex flex-col items-center justify-center bg-[#05070a] px-6 text-[#eef3f6]">
-      <div className="oikko-glass-strong w-full max-w-[380px] rounded-[30px] p-7 text-center">
+    <div className="oikko-safe-shell fixed inset-0 z-[95] flex flex-col items-center overflow-y-auto bg-[#05070a] px-4 py-6 text-[#eef3f6] sm:px-6">
+      <div className="oikko-glass-strong my-auto w-full max-w-[380px] rounded-[28px] p-6 text-center sm:rounded-[30px] sm:p-7">
         <div className="flex flex-col items-center">
           <BrandLogo compact size="lg" />
           <div

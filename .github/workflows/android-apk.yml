@@ -130,6 +130,7 @@ jobs:
                           v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
                           return WindowInsetsCompat.CONSUMED;
                       });
+                      ViewCompat.requestApplyInsets(content);
                   }
               }
           }
