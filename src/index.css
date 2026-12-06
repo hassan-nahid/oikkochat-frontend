@@ -115,10 +115,13 @@
     scroll-behavior: smooth;
     scroll-padding-top: env(safe-area-inset-top, 0px);
     color-scheme: dark;
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
   }
 
   * {
     @apply border-border;
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
@@ -129,6 +132,26 @@
     font-family: 'Manrope', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     -webkit-font-smoothing: antialiased;
     overflow-x: hidden;
+    overscroll-behavior: none;
+  }
+
+  button,
+  a,
+  [role='button'] {
+    touch-action: manipulation;
+    -webkit-touch-callout: none;
+  }
+
+  button,
+  nav,
+  header {
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  img {
+    -webkit-touch-callout: none;
+    -webkit-user-drag: none;
   }
 
   :focus-visible {
@@ -168,6 +191,10 @@
   box-shadow: 0 14px 42px color-mix(in srgb, var(--ac) 34%, transparent);
 }
 
+.oikko-btn-primary:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
 .oikko-btn-ghost {
   background: rgba(255, 255, 255, 0.055);
   border: 1px solid var(--ln);
@@ -179,6 +206,10 @@
 .oikko-btn-ghost:hover:not(:disabled) {
   background: rgba(255, 255, 255, 0.1);
   transform: translateY(-1px);
+}
+
+.oikko-btn-ghost:active:not(:disabled) {
+  transform: scale(0.97);
 }
 
 .oikko-row-active {
@@ -390,4 +421,11 @@ html.oikko-lite .animate-oikko-float,
 html.oikko-lite .animate-oikko-bob,
 html.oikko-lite .animate-oikko-pulse {
   animation: none !important;
+}
+
+html.oikko-lite .backdrop-blur-xl,
+html.oikko-lite .backdrop-blur-md,
+html.oikko-lite .backdrop-blur-sm {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
