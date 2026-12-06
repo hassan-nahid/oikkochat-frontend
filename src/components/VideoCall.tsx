@@ -15,6 +15,7 @@ import type { CallUser } from '../hooks/useVideoCall';
 import UserAvatar from './ui/UserAvatar';
 import RadialAudioEqualizer from './call/RadialAudioEqualizer';
 import DraggablePipView from './call/DraggablePipView';
+import { useLiteMode } from '../hooks/useLiteMode';
 
 interface VideoCallProps {
   stream: MediaStream | null;
@@ -53,6 +54,7 @@ export default function VideoCall({
   leaveCall,
   toggleScreenShare,
 }: VideoCallProps) {
+  const isLite = useLiteMode();
   const [isMuted, setIsMuted] = useState(false);
   const [isVideoOff, setIsVideoOff] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
@@ -185,15 +187,17 @@ export default function VideoCall({
     <>
       {remoteAudioElement}
       <div className="animate-oikko-fade fixed inset-0 z-[100] h-[100dvh] overflow-hidden bg-[#05070a] text-[#eef3f6]">
-        {/* Ambient Animated Call Aura */}
-        <div
-          aria-hidden="true"
-          className="animate-oikko-float pointer-events-none absolute -inset-[20%] blur-[30px]"
-          style={{
-            background:
-              'radial-gradient(40% 40% at 50% 45%, color-mix(in srgb, var(--ac) 28%, transparent), transparent 70%), radial-gradient(50% 50% at 15% 90%, rgba(27,63,154,0.42), transparent 70%), radial-gradient(40% 40% at 90% 10%, rgba(75,42,154,0.36), transparent 70%)',
-          }}
-        />
+        {/* Ambient Animated Call Aura (skipped in Lite Mode to save GPU/RAM on low-end phones) */}
+        {!isLite && (
+          <div
+            aria-hidden="true"
+            className="animate-oikko-float pointer-events-none absolute -inset-[20%] blur-[30px]"
+            style={{
+              background:
+                'radial-gradient(40% 40% at 50% 45%, color-mix(in srgb, var(--ac) 28%, transparent), transparent 70%), radial-gradient(50% 50% at 15% 90%, rgba(27,63,154,0.42), transparent 70%), radial-gradient(40% 40% at 90% 10%, rgba(75,42,154,0.36), transparent 70%)',
+            }}
+          />
+        )}
 
         {/* Fullscreen Remote Video Feed when Video Call is Live (object-contain prevents portrait-on-laptop zoom) */}
         {callAccepted && callType === 'video' && userVideo && (
@@ -224,7 +228,7 @@ export default function VideoCall({
               <i className="block h-[11px] w-[3px] rounded-xs bg-[var(--ac)]" />
               <i className="block h-[14px] w-[3px] rounded-xs bg-[var(--ac)]" />
             </span>
-            HD
+            {isLite ? 'SD' : 'HD'}
           </span>
           {callAccepted && callType === 'video' && userVideo && (
             <button
