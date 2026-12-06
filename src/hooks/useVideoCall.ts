@@ -137,9 +137,7 @@ export const useVideoCall = (socket: Socket | null) => {
   // Native Android earpiece/speaker routing + proximity sensor screen-off during calls
   useEffect(() => {
     if (!isCalling && !callAccepted) return;
-    const isVideo = callType === 'video';
-    setIsSpeakerOn(isVideo);
-    void startNativeCallAudio(isVideo);
+    void startNativeCallAudio(callType === 'video');
   }, [isCalling, callAccepted, callType]);
 
   // Ensure native audio mode & proximity wake lock are released if hook unmounts
@@ -391,6 +389,7 @@ export const useVideoCall = (socket: Socket | null) => {
       setIsCalling(true);
       setCallEnded(false);
       setCallType(isVideo ? 'video' : 'audio');
+      setIsSpeakerOn(isVideo);
       setCalleeName(peerDisplayName);
       activePeerIdRef.current = idToCall;
 
@@ -444,6 +443,7 @@ export const useVideoCall = (socket: Socket | null) => {
     activePeerIdRef.current = callUser.from;
 
     const isVideo = callUser.callType === 'video';
+    setIsSpeakerOn(isVideo);
     const [currentStream, rtcConfig] = await Promise.all([
       streamRef.current ? Promise.resolve(streamRef.current) : setupMediaStream(isVideo),
       fetchRtcConfig(),
