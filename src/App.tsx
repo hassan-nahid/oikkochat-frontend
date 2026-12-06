@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { Capacitor } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
@@ -12,6 +12,8 @@ import { updateFriendsList, updateReceivedRequests, updateSentRequests, updateFr
 import { addOnlineUser, removeOnlineUser, setOnlineUsers } from './store/slices/chatSlice';
 import { getSocket, initializeSocket } from './config/socket';
 import { clearIncomingCallNotification } from './lib/capacitorPush';
+import { getAppLockTimeoutMs, isAppLockEnabled } from './lib/appLock';
+import AppLockScreen from './components/AppLockScreen';
 import type { IUser } from './types';
 
 const App = () => {
@@ -19,6 +21,8 @@ const App = () => {
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
   const { isAuthenticated } = useAppSelector((state) => state.auth);
+  const [appLocked, setAppLocked] = useState<boolean>(() => isAuthenticated && isAppLockEnabled());
+  const backgroundedAtRef = useRef<number | null>(null);
 
   // Configure native Capacitor StatusBar + Google OAuth deep-link callback (me.oikko.app://)
   useEffect(() => {
@@ -34,6 +38,7 @@ const App = () => {
 
       // Native Android CallStyle Answer / Decline / Open deep links
       if (url.startsWith('me.oikko.app://call/')) {
+        setAppLocked(false);
         void clearIncomingCallNotification();
         const action = url.replace('me.oikko.app://call/', '').split(/[?#]/)[0];
         if (action === 'answer' || action === 'decline') {
@@ -172,6 +177,59 @@ const App = () => {
     };
   }, [isAuthenticated, dispatch]);
 
-  return null;
+  // Optional App Lock lifecycle (only active when user explicitly enables it in Settings -> Security)
+  useEffect(() => {
+    if (!isAuthenticated) return;
+
+    const handleBackground = () => {
+      if (isAppLockEnabled()) {
+        backgroundedAtRef.current = Date.now();
+      }
+    };
+
+    const handleForeground = () => {
+      if (!isAppLockEnabled()) {
+        setAppLocked(false);
+        return;
+      }
+      if (backgroundedAtRef.current !== null) {
+        const elapsed = Date.now() - backgroundedAtRef.current;
+        backgroundedAtRef.current = null;
+        if (elapsed >= getAppLockTimeoutMs()) {
+          setAppLocked(true);
+        }
+      }
+    };
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        handleBackground();
+      } else {
+        handleForeground();
+      }
+    };
+
+    document.addEventListener('visibilitychange', onVisibility);
+    const appStateListener = Capacitor.isNativePlatform()
+      ? CapApp.addListener('appStateChange', ({ isActive }) => {
+          if (isActive) {
+            handleForeground();
+          } else {
+            handleBackground();
+          }
+        })
+      : null;
+
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (appStateListener) {
+        void appStateListener.then((h) => h.remove());
+      }
+    };
+  }, [isAuthenticated]);
+
+  return isAuthenticated && appLocked ? (
+    <AppLockScreen open onUnlock={() => setAppLocked(false)} />
+  ) : null;
 }
 export default App
