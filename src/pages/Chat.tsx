@@ -1193,7 +1193,7 @@ export default function Chat() {
   );
 
   return (
-    <div className="fixed inset-0 z-10 flex w-full gap-0 overflow-hidden bg-[#05070a] p-0 text-[#eef3f6]">
+    <div className="oikko-safe-shell fixed inset-0 z-10 flex w-full gap-0 overflow-hidden bg-[#05070a] text-[#eef3f6]">
       {/* Left Glass Panel: Conversations, Friends & Requests */}
       <section
         className={`${

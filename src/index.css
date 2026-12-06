@@ -160,6 +160,25 @@
   }
 }
 
+/* Cross-device safe-area wrapper:
+   - iOS / mobile browsers / curved webviews: applies exact notch, home-bar & curved-edge insets
+   - Desktop browsers: env(safe-area-inset-*) is 0px (zero visual change)
+   - Capacitor Android APK: MainActivity applies native WindowInsetsCompat (systemBars + cutout + IME),
+     so CSS safe-area is zeroed to prevent double padding or dead gaps above the keyboard */
+.oikko-safe-shell {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+html.oikko-android-native .oikko-safe-shell {
+  padding-top: 0px;
+  padding-bottom: 0px;
+  padding-left: 0px;
+  padding-right: 0px;
+}
+
 /* v3 Glass & Surface Primitives */
 .oikko-glass {
   background: var(--gl);

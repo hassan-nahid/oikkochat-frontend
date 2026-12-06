@@ -11,6 +11,9 @@ import { Capacitor } from '@capacitor/core';
 import { initPerformanceMode } from './lib/performanceMode';
 
 initPerformanceMode();
+if (Capacitor.getPlatform() === 'android') {
+  document.documentElement.classList.add('oikko-android-native');
+}
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
