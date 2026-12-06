@@ -223,7 +223,7 @@ export default function ChatInfoDrawer({
 
       <aside
         style={scopedStyle}
-        className="oikko-glass-strong xl:oikko-glass fixed inset-0 z-40 flex h-[100dvh] flex-col overflow-hidden pt-[max(10px,env(safe-area-inset-top,0px))] pb-[env(safe-area-inset-bottom,0px)] text-[#eef3f6] sm:inset-y-3.5 sm:left-auto sm:right-3.5 sm:h-auto sm:w-[320px] sm:rounded-[30px] sm:pt-0 sm:pb-0 xl:static xl:z-auto xl:h-auto xl:w-[312px] xl:shrink-0 xl:rounded-[30px]"
+        className="oikko-glass-strong xl:oikko-glass fixed inset-0 z-40 flex flex-col overflow-hidden text-[#eef3f6] sm:inset-y-0 sm:left-auto sm:right-0 sm:w-[320px] sm:border-l sm:border-white/[0.08] xl:static xl:z-auto xl:h-auto xl:w-[312px] xl:shrink-0 xl:rounded-none xl:border-y-0 xl:border-r-0 xl:border-l xl:border-white/[0.08]"
       >
         {/* Close & Tabs Header */}
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/[0.08] px-4 py-3.5">

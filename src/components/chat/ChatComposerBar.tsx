@@ -49,7 +49,7 @@ export default function ChatComposerBar({
   };
 
   return (
-    <div className="shrink-0 px-2.5 pb-[max(10px,env(safe-area-inset-bottom))] pt-1 sm:px-4 sm:pb-4">
+    <div className="shrink-0 px-2.5 pb-2 pt-1 sm:px-4 sm:pb-3">
       {/* Reply Banner */}
       {replyBanner && (
         <div className="mb-2 flex items-center gap-2.5 rounded-[14px] border-l-[3px] border-[var(--ac)] bg-white/[0.06] py-2 pl-3 pr-2 text-[13px]">

@@ -1193,12 +1193,12 @@ export default function Chat() {
   );
 
   return (
-    <div className="fixed inset-0 z-10 flex h-[100dvh] w-full gap-0 overflow-hidden bg-transparent p-0 pt-[env(safe-area-inset-top,0px)] pb-[env(safe-area-inset-bottom,0px)] text-[#eef3f6] lg:gap-3.5 lg:p-3.5">
-      {/* Left Floating Glass Panel: Conversations, Friends & Requests */}
+    <div className="fixed inset-0 z-10 flex w-full gap-0 overflow-hidden bg-[#05070a] p-0 text-[#eef3f6]">
+      {/* Left Glass Panel: Conversations, Friends & Requests */}
       <section
         className={`${
           activeConversation ? 'hidden lg:flex' : 'flex'
-        } oikko-glass w-full shrink-0 flex-col overflow-hidden rounded-none border-0 lg:w-[356px] lg:rounded-[30px] lg:border`}
+        } oikko-glass w-full shrink-0 flex-col overflow-hidden rounded-none border-0 lg:w-[356px] lg:border-r lg:border-white/[0.08]`}
       >
         <ChatSidebarHeader
           pendingRequestsCount={friendRequests.received.length}
@@ -1407,7 +1407,7 @@ export default function Chat() {
           activeConversation
             ? 'border-white/[0.08] shadow-[0_30px_80px_rgba(0,0,0,0.52)]'
             : 'oikko-glass'
-        } relative min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-none border-0 transition-[background] duration-300 lg:rounded-[30px] lg:border`}
+        } relative min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-none border-0 transition-[background] duration-300`}
         onDragOver={(e) => {
           e.preventDefault();
           if (activeConversation) setIsDragging(true);
