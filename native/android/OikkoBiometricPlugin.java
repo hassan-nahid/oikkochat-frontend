@@ -98,8 +98,7 @@ public class OikkoBiometricPlugin extends Plugin {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             builder.setAllowedAuthenticators(
-                    BiometricManager.Authenticators.BIOMETRIC_STRONG
-                            | BiometricManager.Authenticators.BIOMETRIC_WEAK
+                    BiometricManager.Authenticators.BIOMETRIC_WEAK
                             | BiometricManager.Authenticators.DEVICE_CREDENTIAL
             );
         } else {
@@ -117,8 +116,7 @@ public class OikkoBiometricPlugin extends Plugin {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                 BiometricManager bm = BiometricManager.from(ctx);
                 int status = bm.canAuthenticate(
-                        BiometricManager.Authenticators.BIOMETRIC_STRONG
-                                | BiometricManager.Authenticators.BIOMETRIC_WEAK
+                        BiometricManager.Authenticators.BIOMETRIC_WEAK
                                 | BiometricManager.Authenticators.DEVICE_CREDENTIAL
                 );
                 return status == BiometricManager.BIOMETRIC_SUCCESS;
