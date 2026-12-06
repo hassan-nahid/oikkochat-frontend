@@ -39,6 +39,8 @@ export const initializeSocket = (token: string): Socket => {
       reconnection: true,
       reconnectionAttempts: Infinity,
       reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
+      timeout: 20000,
     });
     notifySubscribers();
   } else {
