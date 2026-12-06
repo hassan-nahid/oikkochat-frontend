@@ -12,7 +12,11 @@ import { updateFriendsList, updateReceivedRequests, updateSentRequests, updateFr
 import { addOnlineUser, removeOnlineUser, setOnlineUsers } from './store/slices/chatSlice';
 import { getSocket, initializeSocket } from './config/socket';
 import { clearIncomingCallNotification } from './lib/capacitorPush';
-import { getAppLockTimeoutMs, isAppLockEnabled } from './lib/appLock';
+import {
+  getAppLockTimeoutMs,
+  isAppLockEnabled,
+  isBiometricPromptInProgress,
+} from './lib/appLock';
 import AppLockScreen from './components/AppLockScreen';
 import type { IUser } from './types';
 
@@ -28,8 +32,8 @@ const App = () => {
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
 
-    // Prevent Android status bar (clock/battery/notch) from overlapping app headers
-    void StatusBar.setOverlaysWebView({ overlay: false }).catch(() => undefined);
+    // MainActivity handles Android WindowInsetsCompat natively (edge-to-edge + cutouts + IME);
+    // set dark status bar styling cleanly without conflicting overlay flags.
     void StatusBar.setBackgroundColor({ color: '#05070a' }).catch(() => undefined);
     void StatusBar.setStyle({ style: Style.Dark }).catch(() => undefined);
 
@@ -182,12 +186,17 @@ const App = () => {
     if (!isAuthenticated) return;
 
     const handleBackground = () => {
+      if (isBiometricPromptInProgress()) return;
       if (isAppLockEnabled()) {
         backgroundedAtRef.current = Date.now();
       }
     };
 
     const handleForeground = () => {
+      if (isBiometricPromptInProgress()) {
+        backgroundedAtRef.current = null;
+        return;
+      }
       if (!isAppLockEnabled()) {
         setAppLocked(false);
         return;

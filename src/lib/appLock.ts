@@ -15,6 +15,13 @@ const LOCK_TIMEOUT_KEY = 'oikko_app_lock_timeout_ms';
 const LOCK_PIN_HASH_KEY = 'oikko_app_lock_pin_hash';
 export const APP_LOCK_EVENT = 'oikko:app-lock-change';
 
+let biometricInFlight = false;
+let lastBiometricFinishedAt = 0;
+
+export function isBiometricPromptInProgress(): boolean {
+  return biometricInFlight || Date.now() - lastBiometricFinishedAt < 1800;
+}
+
 export type AppLockTimeoutOption = 0 | 60_000 | 300_000;
 
 export function isAppLockEnabled(): boolean {
@@ -116,10 +123,14 @@ export async function promptNativeBiometric(
   subtitle = 'Use Fingerprint, Face, or Device PIN'
 ): Promise<boolean> {
   if (!Capacitor.isNativePlatform()) return false;
+  biometricInFlight = true;
   try {
     const res = await OikkoBiometric.authenticate({ title, subtitle });
     return Boolean(res?.verified);
   } catch {
     return false;
+  } finally {
+    biometricInFlight = false;
+    lastBiometricFinishedAt = Date.now();
   }
 }
