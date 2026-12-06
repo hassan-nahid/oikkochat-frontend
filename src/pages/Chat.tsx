@@ -2136,10 +2136,12 @@ export default function Chat() {
         callType={videoCall.callType}
         callDuration={videoCall.callDuration}
         isScreenSharing={videoCall.isScreenSharing}
+        isSpeakerOn={videoCall.isSpeakerOn}
         answerCall={videoCall.answerCall}
         rejectCall={videoCall.rejectCall}
         leaveCall={() => videoCall.leaveCall(true)}
         toggleScreenShare={videoCall.toggleScreenShare}
+        toggleSpeaker={videoCall.toggleSpeaker}
       />
     </div>
   );

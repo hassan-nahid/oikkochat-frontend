@@ -10,7 +10,10 @@ import {
   PhoneOff,
   Video,
   VideoOff,
+  Volume1,
+  Volume2,
 } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
 import type { CallUser } from '../hooks/useVideoCall';
 import UserAvatar from './ui/UserAvatar';
 import RadialAudioEqualizer from './call/RadialAudioEqualizer';
@@ -28,10 +31,12 @@ interface VideoCallProps {
   callType: 'video' | 'audio';
   callDuration: number;
   isScreenSharing: boolean;
+  isSpeakerOn: boolean;
   answerCall: () => void;
   rejectCall: () => void;
   leaveCall: () => void;
   toggleScreenShare: () => void;
+  toggleSpeaker: () => void;
 }
 
 function formatCallDuration(seconds: number): string {
@@ -50,12 +55,15 @@ export default function VideoCall({
   callType,
   callDuration,
   isScreenSharing,
+  isSpeakerOn,
   answerCall,
   rejectCall,
   leaveCall,
   toggleScreenShare,
+  toggleSpeaker,
 }: VideoCallProps) {
   const isLite = useLiteMode();
+  const isNative = Capacitor.isNativePlatform();
   const [isMuted, setIsMuted] = useState(false);
   const [isVideoOff, setIsVideoOff] = useState(false);
   const [isMinimized, setIsMinimized] = useState(false);
@@ -329,6 +337,25 @@ export default function VideoCall({
               >
                 {isMuted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
               </button>
+
+              {isNative && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    hapticTap();
+                    toggleSpeaker();
+                  }}
+                  aria-label={isSpeakerOn ? 'Switch to earpiece' : 'Turn loudspeaker on'}
+                  title={isSpeakerOn ? 'Loudspeaker On' : 'Earpiece'}
+                  className={`grid h-[52px] w-[52px] cursor-pointer place-items-center rounded-full transition active:scale-95 sm:h-[58px] sm:w-[58px] ${
+                    isSpeakerOn
+                      ? 'bg-white text-[#111]'
+                      : 'bg-white/[0.1] text-[#eef3f6] hover:bg-white/[0.2]'
+                  }`}
+                >
+                  {isSpeakerOn ? <Volume2 className="h-5 w-5" /> : <Volume1 className="h-5 w-5" />}
+                </button>
+              )}
 
               {callType === 'video' && (
                 <>
