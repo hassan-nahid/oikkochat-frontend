@@ -278,8 +278,9 @@ export default function VideoCall({
           <DraggablePipView videoRef={localVideoRef} isVideoOff={isVideoOff} />
         )}
 
-        {/* Bottom Floating Glass Control Dock */}
-        <div className="oikko-glass absolute bottom-[calc(24px+env(safe-area-inset-bottom,0px))] left-1/2 z-30 flex max-w-[calc(100vw-16px)] -translate-x-1/2 items-center gap-2 rounded-[36px] p-2.5 sm:gap-2.5">
+        {/* Bottom Floating Glass Control Dock (flex-centered for full Android 8+ WebView compatibility) */}
+        <div className="pointer-events-none absolute inset-x-0 bottom-[calc(24px+env(safe-area-inset-bottom,0px))] z-30 flex justify-center px-3">
+          <div className="oikko-glass pointer-events-auto flex max-w-full items-center gap-2 rounded-[36px] p-2.5 sm:gap-2.5">
           {callUser?.isReceivingCall && !callAccepted ? (
             <>
               <button
@@ -362,6 +363,7 @@ export default function VideoCall({
               </button>
             </>
           )}
+          </div>
         </div>
       </div>
     </>
