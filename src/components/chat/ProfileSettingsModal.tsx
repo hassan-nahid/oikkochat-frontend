@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Bell,
   Camera,
+  Gauge,
   KeyRound,
   Link2,
   Loader2,
@@ -28,6 +29,12 @@ import {
   setSoundEnabled,
   subscribeToWebPush,
 } from '../../lib/notifications';
+import {
+  getPerformancePreference,
+  isLiteModeActive,
+  setPerformancePreference,
+  type PerformancePreference,
+} from '../../lib/performanceMode';
 
 interface ProfileSettingsModalProps {
   isOpen: boolean;
@@ -60,6 +67,8 @@ export default function ProfileSettingsModal({
   // Notification preferences
   const [soundOn, setSoundOn] = useState(() => isSoundEnabled());
   const [browserNotifOn, setBrowserNotifOn] = useState(() => isBrowserNotifEnabled());
+  const [perfPref, setPerfPref] = useState<PerformancePreference>(() => getPerformancePreference());
+  const [liteActive, setLiteActive] = useState<boolean>(() => isLiteModeActive());
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -158,6 +167,19 @@ export default function ProfileSettingsModal({
     setBrowserNotifOn(next);
     setBrowserNotifEnabled(next);
     toast.success(next ? 'Push & browser notifications enabled' : 'Notifications muted');
+  };
+
+  const handleSelectPerfMode = (pref: PerformancePreference) => {
+    const active = setPerformancePreference(pref);
+    setPerfPref(pref);
+    setLiteActive(active);
+    toast.success(
+      pref === 'auto'
+        ? `Performance mode set to Auto (${active ? 'Lite active' : 'Full active'})`
+        : pref === 'lite'
+          ? 'Lite Mode enabled for lower RAM & smoother calls'
+          : 'Full Glass & HD Mode enabled'
+    );
   };
 
   return (
@@ -416,6 +438,41 @@ export default function ProfileSettingsModal({
                 />
               </span>
             </button>
+
+            <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3">
+                  <Gauge className="h-4.5 w-4.5 shrink-0 text-[var(--ac)]" />
+                  <div>
+                    <p className="text-xs font-bold text-[#eef3f6]">
+                      Performance Mode{' '}
+                      <span className="ml-1 rounded-full bg-white/[0.08] px-2 py-0.5 text-[10px] font-semibold text-[var(--ac)]">
+                        {liteActive ? 'Lite' : 'Full'}
+                      </span>
+                    </p>
+                    <p className="text-[11px] text-[#8895a1]">
+                      Auto reduces blur &amp; video load on 2GB–3GB RAM phones only
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div className="mt-3 grid grid-cols-3 gap-1.5">
+                {(['auto', 'lite', 'full'] as const).map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    onClick={() => handleSelectPerfMode(option)}
+                    className={`cursor-pointer rounded-xl py-2 text-xs font-bold capitalize transition ${
+                      perfPref === option
+                        ? 'bg-[var(--ac)] text-[#03140d]'
+                        : 'bg-white/[0.05] text-[#8895a1] hover:bg-white/[0.1] hover:text-[#eef3f6]'
+                    }`}
+                  >
+                    {option}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
         )}
       </div>
