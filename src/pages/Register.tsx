@@ -46,13 +46,20 @@ export default function Register() {
       return;
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { confirmPassword, ...registerData } = formData;
+    const registerData = {
+      name: formData.name.trim(),
+      username: formData.username.trim(),
+      email: formData.email.trim().toLowerCase(),
+      password: formData.password,
+    };
     const result = await dispatch(register(registerData));
 
     if (register.fulfilled.match(result)) {
       toast.success('Account created! Sign in to continue.');
-      navigate('/login');
+      navigate('/login', {
+        replace: true,
+        state: { message: 'Account created successfully! Sign in with your email and password.' },
+      });
     } else if (register.rejected.match(result)) {
       const errorMessage = result.payload as string;
       toast.error(errorMessage || 'Registration failed');
