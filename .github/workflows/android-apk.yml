@@ -128,7 +128,7 @@ jobs:
                           );
                           boolean imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime());
                           v.setPadding(bars.left, bars.top, bars.right, imeVisible ? 0 : bars.bottom);
-                          return insets;
+                          return WindowInsetsCompat.CONSUMED;
                       });
                       ViewCompat.requestApplyInsets(content);
                   }
