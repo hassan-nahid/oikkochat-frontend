@@ -73,6 +73,17 @@ export default function AppLockScreen({ open, onUnlock }: AppLockScreenProps) {
     };
   }, [open, handleBiometricUnlock, onUnlock]);
 
+  // Prevent Android hardware Back button from interacting with chats behind the lock screen
+  useEffect(() => {
+    if (!open) return;
+    const onAndroidBack = (e: Event) => {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    };
+    window.addEventListener('oikko:android-back', onAndroidBack, true);
+    return () => window.removeEventListener('oikko:android-back', onAndroidBack, true);
+  }, [open]);
+
   if (!open) return null;
 
   const handlePinSubmit = async (e: React.FormEvent) => {
