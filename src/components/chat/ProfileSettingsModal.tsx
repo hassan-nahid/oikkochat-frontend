@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   Bell,
   Camera,
+  Fingerprint,
   Gauge,
   KeyRound,
   Link2,
@@ -35,6 +36,16 @@ import {
   setPerformancePreference,
   type PerformancePreference,
 } from '../../lib/performanceMode';
+import {
+  getAppLockTimeoutMs,
+  isAppLockEnabled,
+  isNativeBiometricAvailable,
+  promptNativeBiometric,
+  saveAppLockPin,
+  setAppLockEnabled,
+  setAppLockTimeoutMs,
+  type AppLockTimeoutOption,
+} from '../../lib/appLock';
 
 interface ProfileSettingsModalProps {
   isOpen: boolean;
@@ -69,6 +80,19 @@ export default function ProfileSettingsModal({
   const [browserNotifOn, setBrowserNotifOn] = useState(() => isBrowserNotifEnabled());
   const [perfPref, setPerfPref] = useState<PerformancePreference>(() => getPerformancePreference());
   const [liteActive, setLiteActive] = useState<boolean>(() => isLiteModeActive());
+
+  // Optional App Lock preferences (OFF by default)
+  const [appLockOn, setAppLockOn] = useState<boolean>(() => isAppLockEnabled());
+  const [appLockTimeout, setAppLockTimeout] = useState<AppLockTimeoutOption>(() =>
+    getAppLockTimeoutMs()
+  );
+  const [biometricSupported, setBiometricSupported] = useState(false);
+  const [settingUpLockPin, setSettingUpLockPin] = useState(false);
+  const [newLockPin, setNewLockPin] = useState('');
+
+  useEffect(() => {
+    void isNativeBiometricAvailable().then(setBiometricSupported);
+  }, []);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
 
@@ -180,6 +204,53 @@ export default function ProfileSettingsModal({
           ? 'Lite Mode enabled for lower RAM & smoother calls'
           : 'Full Glass & HD Mode enabled'
     );
+  };
+
+  const handleToggleAppLock = async () => {
+    if (appLockOn) {
+      setAppLockEnabled(false);
+      setAppLockOn(false);
+      setSettingUpLockPin(false);
+      setNewLockPin('');
+      toast.success('App Lock disabled');
+      return;
+    }
+
+    if (biometricSupported) {
+      const ok = await promptNativeBiometric(
+        'Enable App Lock',
+        'Verify with Fingerprint, Face, or Device PIN'
+      );
+      if (!ok) {
+        toast.info('Verification cancelled');
+        return;
+      }
+      setAppLockEnabled(true);
+      setAppLockOn(true);
+      toast.success('App Lock enabled (Fingerprint / Device Lock)');
+      return;
+    }
+
+    setSettingUpLockPin(true);
+  };
+
+  const handleSaveCustomLockPin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newLockPin.length < 4) {
+      toast.error('App Lock PIN must be at least 4 characters');
+      return;
+    }
+    await saveAppLockPin(newLockPin);
+    setAppLockEnabled(true);
+    setAppLockOn(true);
+    setSettingUpLockPin(false);
+    setNewLockPin('');
+    toast.success('App Lock enabled with PIN');
+  };
+
+  const handleChangeLockTimeout = (ms: AppLockTimeoutOption) => {
+    setAppLockTimeoutMs(ms);
+    setAppLockTimeout(ms);
   };
 
   return (
@@ -343,6 +414,89 @@ export default function ProfileSettingsModal({
                   <span>Manage</span>
                 </button>
               </div>
+            </div>
+
+            {/* Optional App Lock (Fingerprint / Device Lock / PIN — OFF by default) */}
+            <div className="space-y-3 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <Fingerprint className="h-5 w-5 shrink-0 text-[var(--ac)]" />
+                  <div>
+                    <p className="text-xs font-bold text-[#eef3f6]">
+                      App Lock{' '}
+                      <span className="ml-1 text-[10px] font-semibold text-[#8895a1]">
+                        (Optional)
+                      </span>
+                    </p>
+                    <p className="text-[11px] text-[#8895a1]">
+                      {biometricSupported
+                        ? 'Require Fingerprint, Face, or Device PIN when opening Oikko.me'
+                        : 'Require a quick PIN when opening Oikko.me'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void handleToggleAppLock()}
+                  aria-label="Toggle App Lock"
+                  className={`h-5 w-9 shrink-0 cursor-pointer rounded-full p-0.5 transition ${
+                    appLockOn ? 'bg-[var(--ac)]' : 'bg-white/15'
+                  }`}
+                >
+                  <span
+                    className={`block h-4 w-4 rounded-full transition-transform ${
+                      appLockOn ? 'translate-x-4 bg-[#03140d]' : 'translate-x-0 bg-white'
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {settingUpLockPin && !appLockOn && (
+                <form onSubmit={handleSaveCustomLockPin} className="flex items-center gap-2 pt-1">
+                  <input
+                    type="password"
+                    value={newLockPin}
+                    onChange={(e) => setNewLockPin(e.target.value)}
+                    placeholder="Enter 4+ digit PIN or password"
+                    className="min-w-0 flex-1 rounded-xl border border-white/[0.1] bg-white/[0.05] px-3 py-2 text-xs text-[#eef3f6] placeholder-[#8895a1] outline-none focus:border-[var(--ac)]/50"
+                    autoFocus
+                  />
+                  <button
+                    type="submit"
+                    className="oikko-btn-primary cursor-pointer rounded-xl px-3.5 py-2 text-xs"
+                  >
+                    Enable
+                  </button>
+                </form>
+              )}
+
+              {appLockOn && (
+                <div className="space-y-1.5 border-t border-white/[0.07] pt-3">
+                  <p className="text-[11px] font-semibold text-[#8895a1]">Auto-lock after leaving</p>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(
+                      [
+                        { label: 'Immediately', ms: 0 },
+                        { label: '1 min', ms: 60_000 },
+                        { label: '5 min', ms: 300_000 },
+                      ] as const
+                    ).map((opt) => (
+                      <button
+                        key={opt.ms}
+                        type="button"
+                        onClick={() => handleChangeLockTimeout(opt.ms)}
+                        className={`cursor-pointer rounded-xl py-1.5 text-[11px] font-bold transition ${
+                          appLockTimeout === opt.ms
+                            ? 'bg-[var(--ac)] text-[#03140d]'
+                            : 'bg-white/[0.05] text-[#8895a1] hover:bg-white/[0.1] hover:text-[#eef3f6]'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             <form onSubmit={handlePasswordSubmit} className="space-y-3">
