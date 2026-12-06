@@ -359,3 +359,35 @@
     transition: none !important;
   }
 }
+
+/* Auto Lite Mode — ONLY active on low-RAM devices (<=3GB) or when manually enabled in Settings */
+html.oikko-lite .oikko-glass {
+  background: rgba(12, 19, 25, 0.92);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+html.oikko-lite .oikko-glass-strong {
+  background: rgba(10, 16, 22, 0.96);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+}
+
+html.oikko-lite .oikko-card-spotlight {
+  background: rgba(12, 19, 25, 0.92);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+html.oikko-lite .oikko-bubble-out {
+  box-shadow: none;
+}
+
+html.oikko-lite .animate-oikko-float,
+html.oikko-lite .animate-oikko-bob,
+html.oikko-lite .animate-oikko-pulse {
+  animation: none !important;
+}
