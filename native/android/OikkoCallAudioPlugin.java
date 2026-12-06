@@ -1,8 +1,10 @@
 package me.oikko.app;
 
 import android.content.Context;
+import android.media.AudioAttributes;
 import android.media.AudioDeviceCallback;
 import android.media.AudioDeviceInfo;
+import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.os.Build;
 import android.os.Handler;
@@ -26,6 +28,13 @@ public class OikkoCallAudioPlugin extends Plugin {
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private PowerManager.WakeLock proximityWakeLock;
+    private PowerManager.WakeLock cpuWakeLock;
+    private Object audioFocusRequest;
+    private final AudioManager.OnAudioFocusChangeListener audioFocusListener = focusChange -> {
+        if (callActive && focusChange == AudioManager.AUDIOFOCUS_GAIN) {
+            applyAudioRoute(speakerEnabled);
+        }
+    };
     private AudioDeviceCallback audioDeviceCallback;
     private Runnable pendingReapplyShort;
     private Runnable pendingReapplyLong;
@@ -46,6 +55,8 @@ public class OikkoCallAudioPlugin extends Plugin {
         speakerEnabled = !headsetConnected && requestedSpeaker;
 
         registerAudioDeviceWatcher();
+        requestCallAudioFocus();
+        acquireCpuWakeLock();
         applyAudioRoute(speakerEnabled);
         scheduleWebRtcRouteGuard();
         refreshProximityLock();
@@ -391,6 +402,86 @@ public class OikkoCallAudioPlugin extends Plugin {
         }
     }
 
+    private void acquireCpuWakeLock() {
+        Context ctx = getContext();
+        if (ctx == null) return;
+        try {
+            if (cpuWakeLock == null) {
+                PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+                if (pm != null) {
+                    cpuWakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "oikko:call-cpu");
+                    cpuWakeLock.setReferenceCounted(false);
+                }
+            }
+            if (cpuWakeLock != null && !cpuWakeLock.isHeld()) {
+                // Prevents Android Doze/CPU sleep from freezing WebRTC audio when screen turns black at ear
+                cpuWakeLock.acquire(2 * 60 * 60 * 1000L);
+            }
+        } catch (Exception ignored) {
+            // Ignore
+        }
+    }
+
+    private void releaseCpuWakeLock() {
+        try {
+            if (cpuWakeLock != null && cpuWakeLock.isHeld()) {
+                cpuWakeLock.release();
+            }
+        } catch (Exception ignored) {
+            // Ignore
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void requestCallAudioFocus() {
+        Context ctx = getContext();
+        if (ctx == null) return;
+        AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+        if (am == null) return;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                if (audioFocusRequest == null) {
+                    AudioAttributes attrs = new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                            .build();
+                    audioFocusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                            .setAudioAttributes(attrs)
+                            .setOnAudioFocusChangeListener(audioFocusListener, mainHandler)
+                            .build();
+                }
+                am.requestAudioFocus((AudioFocusRequest) audioFocusRequest);
+            } else {
+                am.requestAudioFocus(
+                        audioFocusListener,
+                        AudioManager.STREAM_VOICE_CALL,
+                        AudioManager.AUDIOFOCUS_GAIN_TRANSIENT
+                );
+            }
+        } catch (Exception ignored) {
+            // Ignore
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private void abandonCallAudioFocus() {
+        Context ctx = getContext();
+        if (ctx == null) return;
+        AudioManager am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
+        if (am == null) return;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                if (audioFocusRequest != null) {
+                    am.abandonAudioFocusRequest((AudioFocusRequest) audioFocusRequest);
+                }
+            } else {
+                am.abandonAudioFocus(audioFocusListener);
+            }
+        } catch (Exception ignored) {
+            // Ignore
+        }
+    }
+
     @SuppressWarnings("deprecation")
     private void cleanupAudioAndProximity() {
         callActive = false;
@@ -399,6 +490,8 @@ public class OikkoCallAudioPlugin extends Plugin {
         cancelRouteGuards();
         unregisterAudioDeviceWatcher();
         releaseProximityLock();
+        releaseCpuWakeLock();
+        abandonCallAudioFocus();
 
         Context ctx = getContext();
         if (ctx == null) return;
