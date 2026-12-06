@@ -77,6 +77,8 @@ export default function VideoCall({
     (callUser?.isReceivingCall && !callAccepted) || isCalling || callAccepted
   );
 
+  const showMinimized = isMinimized && (callAccepted || isCalling);
+
   // Attach local video preview whenever stream or view mode updates
   useEffect(() => {
     const el = localVideoRef.current;
@@ -159,8 +161,8 @@ export default function VideoCall({
     <audio ref={remoteAudioRef} autoPlay playsInline className="hidden" />
   );
 
-  // Minimized floating PiP card
-  if (isMinimized && callAccepted) {
+  // Minimized floating PiP card (works for both audio & video calls)
+  if (showMinimized) {
     return (
       <>
         {remoteAudioElement}
@@ -182,11 +184,11 @@ export default function VideoCall({
                   className="h-12 w-12"
                   textClassName="text-sm"
                 />
-                <p className="mt-1.5 text-xs font-bold">{displayName}</p>
+                <p className="mt-1.5 max-w-[180px] truncate text-xs font-bold">{displayName}</p>
               </div>
             )}
             <div className="absolute left-2.5 top-2.5 rounded-full bg-black/60 px-2.5 py-0.5 font-mono text-[11px] font-bold text-[var(--ac)] tabular-nums backdrop-blur-sm">
-              {formatCallDuration(callDuration)}
+              {callAccepted ? formatCallDuration(callDuration) : 'Ringing…'}
             </div>
             <button
               type="button"
@@ -207,9 +209,26 @@ export default function VideoCall({
             >
               {isMuted ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
             </button>
+            {isNative && (
+              <button
+                type="button"
+                onClick={() => {
+                  hapticTap();
+                  toggleSpeaker();
+                }}
+                className={`grid h-9 w-9 cursor-pointer place-items-center rounded-full transition ${
+                  isSpeakerOn ? 'bg-white text-[#05070a]' : 'bg-white/10 text-white hover:bg-white/20'
+                }`}
+              >
+                {isSpeakerOn ? <Volume2 className="h-4 w-4" /> : <Volume1 className="h-4 w-4" />}
+              </button>
+            )}
             <button
               type="button"
-              onClick={leaveCall}
+              onClick={() => {
+                setIsMinimized(false);
+                leaveCall();
+              }}
               className="grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-[#ff6b7d] text-white hover:brightness-110"
             >
               <PhoneOff className="h-4 w-4" />
@@ -223,7 +242,7 @@ export default function VideoCall({
   return (
     <>
       {remoteAudioElement}
-      <div className="animate-oikko-fade fixed inset-0 z-[100] h-[100dvh] overflow-hidden bg-[#05070a] text-[#eef3f6]">
+      <div className="animate-oikko-fade fixed inset-0 z-[100] overflow-hidden bg-[#05070a] text-[#eef3f6]">
         {/* Ambient Animated Call Aura (skipped in Lite Mode to save GPU/RAM on low-end phones) */}
         {!isLite && (
           <div
@@ -251,8 +270,8 @@ export default function VideoCall({
           </div>
         )}
 
-        {/* Top Floating Glass Status Pills */}
-        <div className="absolute left-0 right-0 top-[max(18px,env(safe-area-inset-top))] z-20 flex items-center justify-center gap-1.5 px-3 sm:gap-2.5 sm:px-4">
+        {/* Top Floating Glass Status Pills (z-30 so center audio stage never blocks taps) */}
+        <div className="absolute left-0 right-0 top-[max(18px,env(safe-area-inset-top))] z-30 flex items-center justify-center gap-1.5 px-3 sm:gap-2.5 sm:px-4">
           <span className="oikko-glass inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-xs font-bold text-[var(--ac)] sm:px-4">
             <Lock className="h-3.5 w-3.5 shrink-0" />
             <span className="min-[400px]:hidden">Encrypted</span>
@@ -277,22 +296,25 @@ export default function VideoCall({
               {fillVideo ? 'Fit' : 'Fill'}
             </button>
           )}
-          {callAccepted && (
+          {(callAccepted || isCalling) && (
             <button
               type="button"
-              onClick={() => setIsMinimized(true)}
+              onClick={() => {
+                hapticTap();
+                setIsMinimized(true);
+              }}
               aria-label="Minimize call"
               title="Minimize to PiP"
-              className="oikko-glass grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full text-[#eef3f6] transition hover:bg-white/[0.14]"
+              className="oikko-glass grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full text-[#eef3f6] transition active:scale-95 hover:bg-white/[0.14]"
             >
               <Minimize2 className="h-4 w-4" />
             </button>
           )}
         </div>
 
-        {/* Center Stage: Incoming Call or Radial Audio Equalizer */}
+        {/* Center Stage: Incoming Call or Radial Audio Equalizer (pointer-events-none so top pills stay clickable) */}
         {!(callAccepted && callType === 'video' && userVideo) && (
-          <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-1.5 pb-20 text-center">
+          <div className="pointer-events-none absolute inset-0 z-10 flex flex-col items-center justify-center gap-1.5 pb-20 text-center">
             <RadialAudioEqualizer
               name={displayName}
               picture={callUser?.picture}
@@ -320,8 +342,8 @@ export default function VideoCall({
           <DraggablePipView videoRef={localVideoRef} isVideoOff={isVideoOff} />
         )}
 
-        {/* Bottom Floating Glass Control Dock (flex-centered for full Android 8+ WebView compatibility) */}
-        <div className="pointer-events-none absolute inset-x-0 bottom-[calc(24px+env(safe-area-inset-bottom,0px))] z-30 flex justify-center px-3">
+        {/* Bottom Floating Glass Control Dock (GPU-isolated to prevent jitter over animated equalizer) */}
+        <div className="pointer-events-none fixed inset-x-0 bottom-[max(24px,env(safe-area-inset-bottom,0px))] z-30 flex justify-center px-3 will-change-transform [transform:translateZ(0)]">
           <div className="oikko-glass pointer-events-auto flex max-w-full items-center gap-2 rounded-[36px] p-2.5 sm:gap-2.5">
           {callUser?.isReceivingCall && !callAccepted ? (
             <>
