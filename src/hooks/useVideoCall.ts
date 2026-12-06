@@ -11,6 +11,8 @@ import {
 import { clearIncomingCallNotification } from '../lib/capacitorPush';
 import { isLiteModeActive } from '../lib/performanceMode';
 import {
+  onNativeAudioRouteChange,
+  reapplyNativeCallAudio,
   setNativeSpeaker,
   startNativeCallAudio,
   stopNativeCallAudio,
@@ -134,11 +136,32 @@ export const useVideoCall = (socket: Socket | null) => {
     setIsSpeakerOn(false);
   }, []);
 
-  // Native Android earpiece/speaker routing + proximity sensor screen-off during calls
+  const isCallAudioActive = isCalling || callAccepted;
+
+  // Native Android earpiece/speaker/TWS routing + proximity sensor screen-off during calls
   useEffect(() => {
-    if (!isCalling && !callAccepted) return;
-    void startNativeCallAudio(callType === 'video');
-  }, [isCalling, callAccepted, callType]);
+    if (!isCallAudioActive) return;
+    let cancelled = false;
+    void startNativeCallAudio(callType === 'video').then((state) => {
+      if (!cancelled && state) {
+        setIsSpeakerOn(state.speaker);
+      }
+    });
+    const unsubscribe = onNativeAudioRouteChange((state) => {
+      setIsSpeakerOn(state.speaker);
+    });
+    return () => {
+      cancelled = true;
+      unsubscribe();
+    };
+  }, [isCallAudioActive, callType]);
+
+  // Re-apply chosen audio route after local/remote media streams attach (prevents WebView audio reset)
+  useEffect(() => {
+    if (!isCallAudioActive) return;
+    if (!stream && !userVideo) return;
+    void reapplyNativeCallAudio();
+  }, [stream, userVideo, isCallAudioActive]);
 
   // Ensure native audio mode & proximity wake lock are released if hook unmounts
   useEffect(() => {
