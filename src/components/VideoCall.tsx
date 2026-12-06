@@ -95,13 +95,41 @@ export default function VideoCall({
     }
   }, [userVideo, isVisible, isMinimized, callAccepted, callType]);
 
-  // Always play remote audio through dedicated <audio> element (works for audio, video & PiP)
+  // Always play remote audio through dedicated <audio> element and auto-resume if Android WebView pauses/stalls it
   useEffect(() => {
     const audioEl = remoteAudioRef.current;
-    if (audioEl && userVideo) {
-      audioEl.srcObject = userVideo;
-      audioEl.play().catch(() => undefined);
-    }
+    if (!audioEl || !userVideo) return;
+
+    audioEl.srcObject = userVideo;
+    const ensurePlaying = () => {
+      if (audioEl.paused && audioEl.srcObject) {
+        audioEl.play().catch(() => undefined);
+      }
+    };
+    ensurePlaying();
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') ensurePlaying();
+    };
+    const audioTracks = userVideo.getAudioTracks();
+    audioTracks.forEach((t) => {
+      t.onunmute = ensurePlaying;
+    });
+
+    audioEl.addEventListener('pause', ensurePlaying);
+    audioEl.addEventListener('stalled', ensurePlaying);
+    document.addEventListener('visibilitychange', onVisibility);
+    const keepAliveId = window.setInterval(ensurePlaying, 5000);
+
+    return () => {
+      window.clearInterval(keepAliveId);
+      audioEl.removeEventListener('pause', ensurePlaying);
+      audioEl.removeEventListener('stalled', ensurePlaying);
+      document.removeEventListener('visibilitychange', onVisibility);
+      audioTracks.forEach((t) => {
+        if (t.onunmute === ensurePlaying) t.onunmute = null;
+      });
+    };
   }, [userVideo, isVisible, callAccepted]);
 
   const toggleMute = () => {
