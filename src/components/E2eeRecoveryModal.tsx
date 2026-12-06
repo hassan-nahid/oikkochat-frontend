@@ -48,19 +48,18 @@ export default function E2eeRecoveryModal({
 
   if (!isOpen) return null;
 
-  const trimmedPin = pin.trim();
-  const isLengthValid = trimmedPin.length >= 6;
-  const pinsMatch = mode === 'restore' || (isLengthValid && trimmedPin === confirmPin.trim());
+  const isLengthValid = pin.length >= 6;
+  const pinsMatch = mode === 'restore' || (isLengthValid && pin === confirmPin);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!isLengthValid) {
-      toast.error('Please enter at least 6 digits or characters for your PIN');
+      toast.error('Please enter at least 6 digits or characters');
       return;
     }
 
-    if (mode === 'backup' && trimmedPin !== confirmPin.trim()) {
-      toast.error('Both PINs must match');
+    if (mode === 'backup' && pin !== confirmPin) {
+      toast.error('Both PINs / passwords must match');
       return;
     }
 
@@ -69,7 +68,7 @@ export default function E2eeRecoveryModal({
       if (mode === 'backup') {
         // Ensure a local key pair exists before backing up
         await initUserE2EE(userId);
-        const backup = await createEncryptedKeyBackup(userId, trimmedPin);
+        const backup = await createEncryptedKeyBackup(userId, pin);
         await api.put('/user/e2ee/backup', backup);
         hapticTap();
         toast.success('Chat PIN saved! Your messages & voice notes are protected.');
@@ -78,7 +77,7 @@ export default function E2eeRecoveryModal({
           toast.error('No PIN backup found on this account');
           return;
         }
-        await restoreEncryptedKeyBackup(userId, trimmedPin, existingBackup);
+        await restoreEncryptedKeyBackup(userId, pin, existingBackup);
         hapticTap();
         toast.success('Messages & voice notes unlocked on this phone!');
       }
@@ -136,14 +135,14 @@ export default function E2eeRecoveryModal({
           <span className="leading-relaxed text-[#eef3f6]/90">
             {mode === 'backup' ? (
               <>
-                Pick an easy-to-remember <strong>6-digit PIN</strong> (e.g. your birthday or favorite
-                numbers). You&apos;ll need it if you reinstall Oikko.me or switch phones so you never
-                lose messages or voice notes.
+                Pick an easy-to-remember <strong>PIN or password (6+ characters)</strong>. You&apos;ll
+                need it if you reinstall Oikko.me or sign in on a new phone so you never lose
+                messages or voice notes.
               </>
             ) : (
               <>
-                Enter the <strong>Chat PIN</strong> you created earlier to unlock all your encrypted
-                messages and voice notes on this phone.
+                Enter the <strong>Chat PIN or password</strong> you created earlier to unlock all
+                your encrypted messages and voice notes on this phone.
               </>
             )}
           </span>
@@ -152,26 +151,25 @@ export default function E2eeRecoveryModal({
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
             <label htmlFor="oikko-e2ee-pin" className="text-xs font-bold text-[#8895a1]">
-              {mode === 'backup' ? 'Create 6-Digit PIN' : 'Your Chat PIN'}
+              {mode === 'backup' ? 'Create Chat PIN / Password' : 'Your Chat PIN / Password'}
             </label>
             <span
               className={`text-[11px] font-bold tabular-nums ${
                 isLengthValid ? 'text-[var(--ac)]' : 'text-[#8895a1]'
               }`}
             >
-              {trimmedPin.length}/6{trimmedPin.length >= 6 ? ' ✓' : ''}
+              {pin.length}/6{pin.length >= 6 ? ' ✓' : ''}
             </span>
           </div>
           <div className="flex items-center gap-2 rounded-2xl border border-white/[0.12] bg-white/[0.05] px-4 focus-within:border-[var(--ac)]/55">
             <input
               id="oikko-e2ee-pin"
               type={showPin ? 'text' : 'password'}
-              inputMode="numeric"
-              autoComplete="one-time-code"
+              autoComplete="off"
               value={pin}
               onChange={(e) => setPin(e.target.value)}
-              placeholder="e.g. 123456"
-              className="w-full bg-transparent py-3.5 font-mono text-base font-bold tracking-[0.2em] text-[#eef3f6] placeholder:tracking-normal placeholder:font-sans placeholder:font-normal placeholder:text-[#8895a1]/70 outline-none"
+              placeholder="At least 6 digits or characters"
+              className="w-full bg-transparent py-3.5 text-sm font-semibold tracking-[0.06em] text-[#eef3f6] placeholder:tracking-normal placeholder:font-normal placeholder:text-[#8895a1]/70 outline-none"
               autoFocus
             />
             <button
@@ -212,12 +210,11 @@ export default function E2eeRecoveryModal({
               <input
                 id="oikko-e2ee-confirm-pin"
                 type={showPin ? 'text' : 'password'}
-                inputMode="numeric"
-                autoComplete="one-time-code"
+                autoComplete="off"
                 value={confirmPin}
                 onChange={(e) => setConfirmPin(e.target.value)}
-                placeholder="Type the same PIN again"
-                className="w-full bg-transparent py-3.5 font-mono text-base font-bold tracking-[0.2em] text-[#eef3f6] placeholder:tracking-normal placeholder:font-sans placeholder:font-normal placeholder:text-[#8895a1]/70 outline-none"
+                placeholder="Type the same PIN or password again"
+                className="w-full bg-transparent py-3.5 text-sm font-semibold tracking-[0.06em] text-[#eef3f6] placeholder:tracking-normal placeholder:font-normal placeholder:text-[#8895a1]/70 outline-none"
               />
             </div>
           </div>
