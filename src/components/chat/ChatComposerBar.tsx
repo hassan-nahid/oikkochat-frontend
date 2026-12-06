@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import { Paperclip, Send, X } from 'lucide-react';
 import VoiceRecorder from './VoiceRecorder';
+import { hapticTap } from '../../lib/haptics';
 
 interface ReplyBannerData {
   senderName: string;
@@ -40,6 +41,7 @@ export default function ChatComposerBar({
   const hasText = value.trim().length > 0;
 
   const handleFormSubmit = (e: FormEvent) => {
+    if (value.trim()) hapticTap();
     onSubmit(e);
     window.requestAnimationFrame(() => {
       inputRef.current?.focus();
