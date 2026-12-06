@@ -16,6 +16,7 @@ import UserAvatar from './ui/UserAvatar';
 import RadialAudioEqualizer from './call/RadialAudioEqualizer';
 import DraggablePipView from './call/DraggablePipView';
 import { useLiteMode } from '../hooks/useLiteMode';
+import { hapticMedium, hapticTap } from '../lib/haptics';
 
 interface VideoCallProps {
   stream: MediaStream | null;
@@ -290,16 +291,22 @@ export default function VideoCall({
             <>
               <button
                 type="button"
-                onClick={rejectCall}
+                onClick={() => {
+                  hapticMedium();
+                  rejectCall();
+                }}
                 aria-label="Decline call"
-                className="flex h-[54px] cursor-pointer items-center gap-2 rounded-full bg-[#ff6b7d] px-6 text-sm font-extrabold text-white shadow-[0_10px_30px_rgba(255,107,125,0.45)] transition hover:brightness-110"
+                className="flex h-[54px] cursor-pointer items-center gap-2 rounded-full bg-[#ff6b7d] px-6 text-sm font-extrabold text-white shadow-[0_10px_30px_rgba(255,107,125,0.45)] transition active:scale-95 hover:brightness-110"
               >
                 <PhoneOff className="h-5 w-5" />
                 <span>Decline</span>
               </button>
               <button
                 type="button"
-                onClick={answerCall}
+                onClick={() => {
+                  hapticMedium();
+                  answerCall();
+                }}
                 aria-label="Accept call"
                 className="oikko-btn-primary flex h-[54px] cursor-pointer items-center gap-2 rounded-full px-6 text-sm font-extrabold"
               >
@@ -359,9 +366,12 @@ export default function VideoCall({
 
               <button
                 type="button"
-                onClick={leaveCall}
+                onClick={() => {
+                  hapticTap();
+                  leaveCall();
+                }}
                 aria-label="End call"
-                className="flex h-[52px] cursor-pointer items-center gap-2 rounded-full bg-[#ff6b7d] px-5 text-[15px] font-extrabold text-white shadow-[0_10px_30px_rgba(255,107,125,0.45)] transition hover:brightness-110 sm:h-[58px] sm:px-6 sm:text-base"
+                className="flex h-[52px] cursor-pointer items-center gap-2 rounded-full bg-[#ff6b7d] px-5 text-[15px] font-extrabold text-white shadow-[0_10px_30px_rgba(255,107,125,0.45)] transition active:scale-95 hover:brightness-110 sm:h-[58px] sm:px-6 sm:text-base"
               >
                 <PhoneOff className="h-5 w-5" />
                 <span>End</span>
