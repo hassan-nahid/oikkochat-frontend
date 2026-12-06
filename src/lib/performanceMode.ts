@@ -23,14 +23,13 @@ export function isLowEndDevice(): boolean {
   }
 
   // 2. Older Android WebView fallback when deviceMemory is unavailable:
-  //    Android 8/9/10 WebView with <= 4 CPU cores on a narrow mobile screen
+  //    Android 8/9 devices (e.g. Vivo Y91c with 8-core Helio P22 + 2GB RAM)
   const ua = navigator.userAgent || '';
   const isAndroid = /Android/i.test(ua);
   const androidMatch = ua.match(/Android\s+(\d+)/i);
   const androidMajor = androidMatch ? Number(androidMatch[1]) : null;
-  const cores = typeof nav.hardwareConcurrency === 'number' ? nav.hardwareConcurrency : 8;
 
-  if (isAndroid && androidMajor !== null && androidMajor <= 9 && cores <= 4) {
+  if (isAndroid && androidMajor !== null && androidMajor <= 9) {
     return true;
   }
 
