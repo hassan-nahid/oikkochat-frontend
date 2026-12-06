@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play } from 'lucide-react';
+import { useLiteMode } from '../../hooks/useLiteMode';
+
+const VOICE_PLAY_EVENT = 'oikko:voice-play';
 
 interface VoiceMessageBubbleProps {
   src: string;
@@ -19,6 +22,7 @@ export default function VoiceMessageBubble({
   durationHint,
   isOutgoing,
 }: VoiceMessageBubbleProps) {
+  const isLite = useLiteMode();
   const audioRef = useRef<HTMLAudioElement>(null);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -57,13 +61,24 @@ export default function VoiceMessageBubble({
       setCurrentTime(0);
     };
 
+    const onOtherVoicePlay = (e: Event) => {
+      const activeEl = (e as CustomEvent<HTMLAudioElement>).detail;
+      if (activeEl !== audio && !audio.paused) {
+        audio.pause();
+        setPlaying(false);
+      }
+    };
+
     audio.addEventListener('loadedmetadata', onLoaded);
     audio.addEventListener('timeupdate', onTime);
     audio.addEventListener('ended', onEnded);
+    window.addEventListener(VOICE_PLAY_EVENT, onOtherVoicePlay);
     return () => {
+      audio.pause();
       audio.removeEventListener('loadedmetadata', onLoaded);
       audio.removeEventListener('timeupdate', onTime);
       audio.removeEventListener('ended', onEnded);
+      window.removeEventListener(VOICE_PLAY_EVENT, onOtherVoicePlay);
     };
   }, []);
 
@@ -74,6 +89,7 @@ export default function VoiceMessageBubble({
       audio.pause();
       setPlaying(false);
     } else {
+      window.dispatchEvent(new CustomEvent<HTMLAudioElement>(VOICE_PLAY_EVENT, { detail: audio }));
       audio.play().then(() => setPlaying(true)).catch(() => setPlaying(false));
     }
   };
@@ -87,7 +103,7 @@ export default function VoiceMessageBubble({
 
   return (
     <div className="flex min-w-[215px] max-w-[270px] items-center gap-3 pb-1">
-      <audio ref={audioRef} src={src} preload="metadata" />
+      <audio ref={audioRef} src={src} preload={isLite ? 'none' : 'metadata'} />
       <button
         type="button"
         onClick={togglePlay}
