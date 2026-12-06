@@ -50,10 +50,10 @@ export default function AppLockScreen({ open, onUnlock }: AppLockScreenProps) {
 
     let cancelled = false;
     const hasPin = hasAppLockPin();
-    setPinConfigured(hasPin);
 
     void isNativeBiometricAvailable().then((avail) => {
       if (cancelled) return;
+      setPinConfigured(hasPin);
       setBiometricAvailable(avail);
 
       // Fail-safe: if user disabled phone lockscreen and has no App PIN, never lock them out
