@@ -211,12 +211,13 @@ export default function VideoCall({
         )}
 
         {/* Top Floating Glass Status Pills */}
-        <div className="absolute left-0 right-0 top-[max(18px,env(safe-area-inset-top))] z-20 flex items-center justify-center gap-2.5 px-4">
-          <span className="oikko-glass inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold text-[var(--ac)]">
-            <Lock className="h-3.5 w-3.5" />
-            End-to-end encrypted
+        <div className="absolute left-0 right-0 top-[max(18px,env(safe-area-inset-top))] z-20 flex items-center justify-center gap-1.5 px-3 sm:gap-2.5 sm:px-4">
+          <span className="oikko-glass inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-xs font-bold text-[var(--ac)] sm:px-4">
+            <Lock className="h-3.5 w-3.5 shrink-0" />
+            <span className="min-[400px]:hidden">Encrypted</span>
+            <span className="hidden min-[400px]:inline">End-to-end encrypted</span>
           </span>
-          <span className="oikko-glass inline-flex items-center gap-2 rounded-full px-3.5 py-2 text-xs font-bold text-[#eef3f6]">
+          <span className="oikko-glass inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-2 text-xs font-bold text-[#eef3f6] sm:gap-2 sm:px-3.5">
             <span className="flex h-3.5 items-end gap-[2px]">
               <i className="block h-[5px] w-[3px] rounded-xs bg-[var(--ac)]" />
               <i className="block h-[8px] w-[3px] rounded-xs bg-[var(--ac)]" />
@@ -230,7 +231,7 @@ export default function VideoCall({
               type="button"
               onClick={() => setFillVideo((v) => !v)}
               title={fillVideo ? 'Switch to Fit (no zoom)' : 'Switch to Fill screen'}
-              className="oikko-glass cursor-pointer rounded-full px-3 py-2 text-xs font-bold text-[#eef3f6] transition hover:bg-white/[0.14]"
+              className="oikko-glass cursor-pointer whitespace-nowrap rounded-full px-3 py-2 text-xs font-bold text-[#eef3f6] transition hover:bg-white/[0.14]"
             >
               {fillVideo ? 'Fit' : 'Fill'}
             </button>
@@ -241,7 +242,7 @@ export default function VideoCall({
               onClick={() => setIsMinimized(true)}
               aria-label="Minimize call"
               title="Minimize to PiP"
-              className="oikko-glass grid h-9 w-9 cursor-pointer place-items-center rounded-full text-[#eef3f6] transition hover:bg-white/[0.14]"
+              className="oikko-glass grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full text-[#eef3f6] transition hover:bg-white/[0.14]"
             >
               <Minimize2 className="h-4 w-4" />
             </button>
