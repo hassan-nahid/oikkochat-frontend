@@ -66,7 +66,7 @@ export default function VideoCall({
   const isNative = Capacitor.isNativePlatform();
   const [isMuted, setIsMuted] = useState(false);
   const [isVideoOff, setIsVideoOff] = useState(false);
-  const [isMinimized, setIsMinimized] = useState(false);
+  const [minimizedSessionKey, setMinimizedSessionKey] = useState<string | null>(null);
   const [fillVideo, setFillVideo] = useState(false);
 
   const localVideoRef = useRef<HTMLVideoElement>(null);
@@ -77,7 +77,12 @@ export default function VideoCall({
     (callUser?.isReceivingCall && !callAccepted) || isCalling || callAccepted
   );
 
-  const showMinimized = isMinimized && (callAccepted || isCalling);
+  const callSessionKey = isVisible
+    ? `${stream?.id || ''}:${callUser?.signal?.sdp?.slice(0, 40) || ''}:${calleeName || ''}`
+    : null;
+  const showMinimized = Boolean(
+    callSessionKey && (callAccepted || isCalling) && minimizedSessionKey === callSessionKey
+  );
 
   // Attach local video preview whenever stream or view mode updates
   useEffect(() => {
@@ -86,7 +91,7 @@ export default function VideoCall({
       el.srcObject = stream;
       el.play().catch(() => undefined);
     }
-  }, [stream, isVisible, isMinimized, callAccepted, callType]);
+  }, [stream, isVisible, showMinimized, callAccepted, callType]);
 
   // Attach remote video (muted so audio plays exclusively through remoteAudioRef without echo)
   useEffect(() => {
@@ -95,7 +100,7 @@ export default function VideoCall({
       el.srcObject = userVideo;
       el.play().catch(() => undefined);
     }
-  }, [userVideo, isVisible, isMinimized, callAccepted, callType]);
+  }, [userVideo, isVisible, showMinimized, callAccepted, callType]);
 
   // Always play remote audio through dedicated <audio> element and auto-resume if Android WebView pauses/stalls it
   useEffect(() => {
@@ -192,7 +197,7 @@ export default function VideoCall({
             </div>
             <button
               type="button"
-              onClick={() => setIsMinimized(false)}
+              onClick={() => setMinimizedSessionKey(null)}
               className="absolute right-2.5 top-2.5 grid h-7 w-7 cursor-pointer place-items-center rounded-xl bg-black/60 text-white hover:bg-black/80"
               title="Expand call"
             >
@@ -226,7 +231,7 @@ export default function VideoCall({
             <button
               type="button"
               onClick={() => {
-                setIsMinimized(false);
+                setMinimizedSessionKey(null);
                 leaveCall();
               }}
               className="grid h-9 w-9 cursor-pointer place-items-center rounded-full bg-[#ff6b7d] text-white hover:brightness-110"
@@ -301,7 +306,7 @@ export default function VideoCall({
               type="button"
               onClick={() => {
                 hapticTap();
-                setIsMinimized(true);
+                setMinimizedSessionKey(callSessionKey);
               }}
               aria-label="Minimize call"
               title="Minimize to PiP"
