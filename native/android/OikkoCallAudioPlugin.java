@@ -24,10 +24,13 @@ import java.util.List;
 @CapacitorPlugin(name = "OikkoCallAudio")
 public class OikkoCallAudioPlugin extends Plugin {
 
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
     private PowerManager.WakeLock proximityWakeLock;
     private AudioDeviceCallback audioDeviceCallback;
+    private Runnable pendingReapplyShort;
+    private Runnable pendingReapplyLong;
     private boolean speakerEnabled = false;
-    private boolean proximityAllowed = false;
+    private boolean proximityAllowedForCall = false;
     private boolean callActive = false;
 
     @PluginMethod
@@ -36,28 +39,32 @@ public class OikkoCallAudioPlugin extends Plugin {
         boolean allowProximity = Boolean.TRUE.equals(call.getBoolean("proximity", !requestedSpeaker));
 
         callActive = true;
-        proximityAllowed = allowProximity;
+        proximityAllowedForCall = allowProximity;
 
-        // If wired earphones or Bluetooth TWS are already connected, prefer them over blasting loudspeaker
+        // If wired earphones or Bluetooth TWS are already connected, prefer them over loudspeaker
         boolean headsetConnected = isExternalHeadsetConnected();
-        speakerEnabled = headsetConnected ? false : requestedSpeaker;
+        speakerEnabled = !headsetConnected && requestedSpeaker;
 
         registerAudioDeviceWatcher();
         applyAudioRoute(speakerEnabled);
+        scheduleWebRtcRouteGuard();
         refreshProximityLock();
 
         JSObject ret = new JSObject();
         ret.put("speaker", speakerEnabled);
+        ret.put("headset", headsetConnected);
         call.resolve(ret);
     }
 
     @PluginMethod
     public void setSpeaker(PluginCall call) {
         boolean speaker = Boolean.TRUE.equals(call.getBoolean("speaker", false));
-        boolean allowProximity = Boolean.TRUE.equals(call.getBoolean("proximity", !speaker));
+        Boolean allowProximity = call.getBoolean("proximity");
+        if (allowProximity != null) {
+            proximityAllowedForCall = allowProximity;
+        }
 
         speakerEnabled = speaker;
-        proximityAllowed = allowProximity;
 
         if (callActive) {
             applyAudioRoute(speakerEnabled);
@@ -66,6 +73,19 @@ public class OikkoCallAudioPlugin extends Plugin {
 
         JSObject ret = new JSObject();
         ret.put("speaker", speakerEnabled);
+        ret.put("headset", isExternalHeadsetConnected());
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void reapplyCallAudio(PluginCall call) {
+        if (callActive) {
+            applyAudioRoute(speakerEnabled);
+            refreshProximityLock();
+        }
+        JSObject ret = new JSObject();
+        ret.put("speaker", speakerEnabled);
+        ret.put("headset", isExternalHeadsetConnected());
         call.resolve(ret);
     }
 
@@ -79,6 +99,47 @@ public class OikkoCallAudioPlugin extends Plugin {
     protected void handleOnDestroy() {
         cleanupAudioAndProximity();
         super.handleOnDestroy();
+    }
+
+    /**
+     * Chromium WebView's WebRTC audio layer often resets AudioManager routing ~300-1000ms
+     * after getUserMedia() or remote <audio>.play() starts. Re-applying twice ensures
+     * Earpiece / TWS / Earphone routing sticks reliably on all Android OEMs.
+     */
+    private void scheduleWebRtcRouteGuard() {
+        cancelRouteGuards();
+        pendingReapplyShort = () -> {
+            if (callActive) {
+                applyAudioRoute(speakerEnabled);
+                refreshProximityLock();
+            }
+        };
+        pendingReapplyLong = () -> {
+            if (callActive) {
+                applyAudioRoute(speakerEnabled);
+                refreshProximityLock();
+            }
+        };
+        mainHandler.postDelayed(pendingReapplyShort, 500L);
+        mainHandler.postDelayed(pendingReapplyLong, 1300L);
+    }
+
+    private void cancelRouteGuards() {
+        if (pendingReapplyShort != null) {
+            mainHandler.removeCallbacks(pendingReapplyShort);
+            pendingReapplyShort = null;
+        }
+        if (pendingReapplyLong != null) {
+            mainHandler.removeCallbacks(pendingReapplyLong);
+            pendingReapplyLong = null;
+        }
+    }
+
+    private void emitRouteChanged() {
+        JSObject data = new JSObject();
+        data.put("speaker", speakerEnabled);
+        data.put("headset", isExternalHeadsetConnected());
+        notifyListeners("audioRouteChanged", data);
     }
 
     private boolean isExternalHeadsetConnected() {
@@ -97,7 +158,7 @@ public class OikkoCallAudioPlugin extends Plugin {
                 }
             }
         } catch (Exception ignored) {
-            // Fallback below
+            // Ignore
         }
         return false;
     }
@@ -154,6 +215,7 @@ public class OikkoCallAudioPlugin extends Plugin {
                         speakerEnabled = false;
                         applyAudioRoute(false);
                         refreshProximityLock();
+                        emitRouteChanged();
                         return;
                     }
                 }
@@ -164,9 +226,13 @@ public class OikkoCallAudioPlugin extends Plugin {
                 if (!callActive) return;
                 for (AudioDeviceInfo d : removedDevices) {
                     if (isHeadsetOrTwsType(d.getType())) {
-                        // Re-apply earpiece/speaker route & proximity when earphone / TWS disconnects
+                        // If a video call loses headset, restore loudspeaker; audio call stays on earpiece
+                        if (!proximityAllowedForCall && !isExternalHeadsetConnected()) {
+                            speakerEnabled = true;
+                        }
                         applyAudioRoute(speakerEnabled);
                         refreshProximityLock();
+                        emitRouteChanged();
                         return;
                     }
                 }
@@ -174,7 +240,7 @@ public class OikkoCallAudioPlugin extends Plugin {
         };
 
         try {
-            am.registerAudioDeviceCallback(audioDeviceCallback, new Handler(Looper.getMainLooper()));
+            am.registerAudioDeviceCallback(audioDeviceCallback, mainHandler);
         } catch (Exception ignored) {
             audioDeviceCallback = null;
         }
@@ -252,7 +318,7 @@ public class OikkoCallAudioPlugin extends Plugin {
                     am.setSpeakerphoneOn(useSpeaker);
                 }
             } else {
-                // Android 8-11 legacy routing (supports Bluetooth TWS SCO + wired earphones + earpiece/speaker)
+                // Android 8-11 legacy routing (Bluetooth TWS SCO + wired earphones + earpiece/speaker)
                 if (useSpeaker) {
                     if (am.isBluetoothScoOn()) {
                         am.stopBluetoothSco();
@@ -276,8 +342,11 @@ public class OikkoCallAudioPlugin extends Plugin {
     }
 
     private void refreshProximityLock() {
-        // Only enable proximity screen-off when on earpiece (speaker OFF and no wired/TWS headset connected)
-        boolean shouldAcquire = callActive && proximityAllowed && !speakerEnabled && !isExternalHeadsetConnected();
+        // Only enable proximity screen-off when on earpiece (audio call, speaker OFF, no headset/TWS)
+        boolean shouldAcquire = callActive
+                && proximityAllowedForCall
+                && !speakerEnabled
+                && !isExternalHeadsetConnected();
         updateProximityLock(shouldAcquire);
     }
 
@@ -326,7 +395,8 @@ public class OikkoCallAudioPlugin extends Plugin {
     private void cleanupAudioAndProximity() {
         callActive = false;
         speakerEnabled = false;
-        proximityAllowed = false;
+        proximityAllowedForCall = false;
+        cancelRouteGuards();
         unregisterAudioDeviceWatcher();
         releaseProximityLock();
 
