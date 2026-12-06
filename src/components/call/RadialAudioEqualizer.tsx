@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import UserAvatar from '../ui/UserAvatar';
+import { useLiteMode } from '../../hooks/useLiteMode';
 
 interface RadialAudioEqualizerProps {
   name: string;
@@ -14,10 +15,12 @@ export default function RadialAudioEqualizer({
   picture,
   live,
 }: RadialAudioEqualizerProps) {
+  const isLite = useLiteMode();
   const [heights, setHeights] = useState<number[]>(() => Array.from({ length: BAR_COUNT }, () => 7));
   const [amp, setAmp] = useState(1);
 
   useEffect(() => {
+    if (isLite) return;
     const interval = window.setInterval(() => {
       const now = Date.now();
       let sum = 0;
@@ -33,7 +36,26 @@ export default function RadialAudioEqualizer({
     }, 105);
 
     return () => window.clearInterval(interval);
-  }, [live]);
+  }, [live, isLite]);
+
+  if (isLite) {
+    return (
+      <div className="relative mb-2 grid h-[220px] w-[220px] place-items-center sm:h-[260px] sm:w-[260px]">
+        <div
+          aria-hidden="true"
+          className="absolute h-[176px] w-[176px] rounded-full border-2 border-[var(--ac)]/35 sm:h-[196px] sm:w-[196px]"
+        />
+        <div className="relative z-10 rounded-full shadow-[0_0_0_6px_rgba(255,255,255,0.08)]">
+          <UserAvatar
+            src={picture}
+            name={name}
+            className="h-[136px] w-[136px] sm:h-[150px] sm:w-[150px]"
+            textClassName="text-[44px] sm:text-[50px]"
+          />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="relative mb-2 grid h-[260px] w-[260px] place-items-center sm:h-[300px] sm:w-[300px]">
