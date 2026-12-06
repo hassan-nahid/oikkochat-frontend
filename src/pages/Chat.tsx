@@ -169,6 +169,7 @@ export default function Chat() {
   const [showCreateGroup, setShowCreateGroup] = useState(false);
   const [showProfileSettings, setShowProfileSettings] = useState(false);
   const [e2eeModalMode, setE2eeModalMode] = useState<'backup' | 'restore' | null>(null);
+  const [e2eeModalMandatory, setE2eeModalMandatory] = useState(false);
 
   // Connection, in-chat search, pagination & scroll-to-bottom state
   const [isSocketOffline, setIsSocketOffline] = useState(false);
@@ -250,22 +251,25 @@ export default function Chat() {
       try {
         // 1. Check if cloud PIN backup exists first
         let existingCloudBackup: { ciphertext: string; iv: string; salt: string } | null = null;
+        let backupCheckSucceeded = false;
         try {
           const backupRes = await api.get('/user/e2ee/backup');
+          backupCheckSucceeded = true;
           if (backupRes.data?.data?.ciphertext) {
             existingCloudBackup = backupRes.data.data;
             if (!cancelled) setCloudKeyBackup(existingCloudBackup);
           }
         } catch {
-          // Optional backup check
+          // Offline / transient error — skip mandatory modal until server is reachable
         }
 
         // 2. Check if this device already has a local key pair
         const existingLocalPub = await getLocalPublicKeyBase64(user._id);
 
         if (!existingLocalPub && existingCloudBackup) {
-          // Brand new device AND user already has a PIN backup -> prompt restore instead of overwriting keys!
+          // Brand new device AND user already has a PIN backup -> require PIN unlock before chatting
           if (!cancelled) {
+            setE2eeModalMandatory(true);
             setE2eeModalMode('restore');
           }
           return;
@@ -275,8 +279,11 @@ export default function Chat() {
         await api.put('/user/e2ee/public-key', { publicKey: publicKeyBase64 });
         if (!cancelled) {
           setE2eeReady(true);
-          if (!existingCloudBackup) {
+          if (backupCheckSucceeded && !existingCloudBackup) {
+            // Mandatory one-time 6-digit PIN setup so messages & voice notes stay unlocked across devices
             setShowBackupPrompt(true);
+            setE2eeModalMandatory(true);
+            setE2eeModalMode('backup');
           }
         }
       } catch {
@@ -1076,7 +1083,12 @@ export default function Chat() {
   // Android hardware back button handler (Capacitor)
   useEffect(() => {
     const handleAndroidBack = (e: Event) => {
-      if (lightboxMedia) {
+      if (e2eeModalMode) {
+        e.preventDefault();
+        if (!e2eeModalMandatory) {
+          setE2eeModalMode(null);
+        }
+      } else if (lightboxMedia) {
         e.preventDefault();
         setLightboxMedia(null);
       } else if (actionSheetMsg) {
@@ -1118,6 +1130,8 @@ export default function Chat() {
     actionSheetMsg,
     activeConversation,
     dispatch,
+    e2eeModalMandatory,
+    e2eeModalMode,
     forwardingMsg,
     lightboxMedia,
     pendingFile,
@@ -1375,7 +1389,10 @@ export default function Chat() {
           picture={user?.picture}
           e2eeReady={e2eeReady}
           onOpenProfile={() => setShowProfileSettings(true)}
-          onOpenKeys={() => setE2eeModalMode(cloudKeyBackup ? 'restore' : 'backup')}
+          onOpenKeys={() => {
+            setE2eeModalMandatory(false);
+            setE2eeModalMode(cloudKeyBackup ? 'restore' : 'backup');
+          }}
           onLogout={handleLogout}
         />
       </section>
@@ -1449,7 +1466,10 @@ export default function Chat() {
                 <div className="flex shrink-0 items-center gap-1.5">
                   <button
                     type="button"
-                    onClick={() => setE2eeModalMode('backup')}
+                    onClick={() => {
+                      setE2eeModalMandatory(true);
+                      setE2eeModalMode('backup');
+                    }}
                     className="rounded-md bg-emerald-600 px-2.5 py-0.5 text-[11px] font-semibold text-white hover:bg-emerald-500"
                   >
                     Set PIN
@@ -1973,7 +1993,10 @@ export default function Chat() {
         isOpen={showProfileSettings}
         darkMode={darkMode}
         onClose={() => setShowProfileSettings(false)}
-        onOpenE2eeBackup={() => setE2eeModalMode(cloudKeyBackup ? 'restore' : 'backup')}
+        onOpenE2eeBackup={() => {
+          setE2eeModalMandatory(false);
+          setE2eeModalMode(cloudKeyBackup ? 'restore' : 'backup');
+        }}
       />
       <AddFriendModal
         isOpen={showAddFriend}
@@ -1998,10 +2021,22 @@ export default function Chat() {
         <E2eeRecoveryModal
           isOpen={Boolean(e2eeModalMode)}
           mode={e2eeModalMode}
+          mandatory={e2eeModalMandatory}
           userId={user._id}
           existingBackup={cloudKeyBackup}
-          onClose={() => setE2eeModalMode(null)}
+          onClose={() => {
+            if (!e2eeModalMandatory) {
+              setE2eeModalMode(null);
+            }
+          }}
+          onResetToNewPin={() => {
+            setCloudKeyBackup(null);
+            setE2eeModalMandatory(true);
+            setE2eeModalMode('backup');
+          }}
           onSuccess={async () => {
+            setE2eeModalMandatory(false);
+            setE2eeModalMode(null);
             setE2eeReady(true);
             setShowBackupPrompt(false);
             setDecryptedMap({});
@@ -2013,6 +2048,10 @@ export default function Chat() {
               const backupRes = await api.get('/user/e2ee/backup');
               if (backupRes.data?.data?.ciphertext) {
                 setCloudKeyBackup(backupRes.data.data);
+              }
+              dispatch(fetchConversations());
+              if (activeConvObj?._id) {
+                dispatch(fetchMessages({ key: activeConvObj._id, conversationId: activeConvObj._id, page: 1 }));
               }
             } catch {
               // Non-blocking
