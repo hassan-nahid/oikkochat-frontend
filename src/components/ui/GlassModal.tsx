@@ -40,8 +40,8 @@ export default function GlassModal({
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
-      className={`animate-oikko-fade fixed inset-0 z-50 flex bg-[#020507]/70 p-4 backdrop-blur-xl ${
-        alignTop ? 'items-start pt-[12vh]' : 'items-center justify-center'
+      className={`animate-oikko-fade fixed inset-0 z-50 flex bg-[#020507]/70 px-4 pb-[max(16px,env(safe-area-inset-bottom,0px))] pt-[max(16px,env(safe-area-inset-top,0px))] backdrop-blur-xl ${
+        alignTop ? 'items-start pt-[max(12vh,env(safe-area-inset-top,0px))]' : 'items-center justify-center'
       }`}
     >
       <div
