@@ -72,6 +72,8 @@ export const logout = createAsyncThunk(
       localStorage.removeItem('refreshToken');
       localStorage.removeItem('user');
       localStorage.removeItem('oikko_cached_conversations');
+      localStorage.removeItem('oikko_app_lock_enabled');
+      localStorage.removeItem('oikko_app_lock_pin_hash');
       disconnectSocket();
     }
     return null;

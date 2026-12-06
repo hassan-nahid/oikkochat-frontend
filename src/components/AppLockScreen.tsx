@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Eye, EyeOff, Fingerprint, Lock } from 'lucide-react';
+import { Eye, EyeOff, Fingerprint, Lock, LogOut } from 'lucide-react';
 import { toast } from 'sonner';
+import { useAppDispatch } from '../hooks/useRedux';
+import { logout } from '../store/slices/authSlice';
 import BrandLogo from './ui/BrandLogo';
 import {
   hasAppLockPin,
@@ -16,12 +18,14 @@ interface AppLockScreenProps {
 }
 
 export default function AppLockScreen({ open, onUnlock }: AppLockScreenProps) {
+  const dispatch = useAppDispatch();
   const [biometricAvailable, setBiometricAvailable] = useState(false);
   const [pinConfigured, setPinConfigured] = useState(() => hasAppLockPin());
   const [pin, setPin] = useState('');
   const [showPin, setShowPin] = useState(false);
   const [error, setError] = useState('');
   const [checking, setChecking] = useState(false);
+  const [confirmSignOut, setConfirmSignOut] = useState(false);
   const promptedRef = useRef(false);
 
   const handleBiometricUnlock = useCallback(async () => {
@@ -186,6 +190,45 @@ export default function AppLockScreen({ open, onUnlock }: AppLockScreenProps) {
             </button>
           </form>
         )}
+
+        <div className="mt-5 border-t border-white/[0.08] pt-4">
+          {!confirmSignOut ? (
+            <button
+              type="button"
+              onClick={() => setConfirmSignOut(true)}
+              className="cursor-pointer text-xs font-semibold text-[#8895a1] hover:text-[#eef3f6] hover:underline"
+            >
+              Can&apos;t unlock? Sign out to reset
+            </button>
+          ) : (
+            <div className="space-y-2.5 text-center">
+              <p className="text-[11px] text-[#8895a1]">
+                Signing out clears App Lock on this device. You&apos;ll need your account password
+                or Google login to sign back in.
+              </p>
+              <div className="flex justify-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmSignOut(false)}
+                  className="oikko-btn-ghost cursor-pointer rounded-xl px-3.5 py-1.5 text-xs"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await dispatch(logout());
+                    onUnlock();
+                  }}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-[#ff6b7d] px-3.5 py-1.5 text-xs font-extrabold text-white"
+                >
+                  <LogOut className="h-3.5 w-3.5" />
+                  <span>Sign Out</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
