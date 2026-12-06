@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Mic, Send, X } from 'lucide-react';
 import { toast } from 'sonner';
+import { isLiteModeActive } from '../../lib/performanceMode';
+import { hapticTap } from '../../lib/haptics';
 
 interface VoiceRecorderProps {
   onSendVoice: (audioFile: File, durationSec: number) => void;
@@ -56,6 +58,14 @@ export default function VoiceRecorder({
 
   useEffect(() => {
     return () => {
+      cancelledRef.current = true;
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {
+          // Ignore unmount stop errors
+        }
+      }
       if (timerRef.current) window.clearInterval(timerRef.current);
       if (waveRef.current) window.clearInterval(waveRef.current);
       if (streamRef.current) {
@@ -66,17 +76,29 @@ export default function VoiceRecorder({
 
   const startRecording = async () => {
     if (disabled) return;
+    if (typeof MediaRecorder === 'undefined') {
+      toast.error('Voice recording is not supported on this device');
+      return;
+    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
 
-      const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
-        ? 'audio/webm;codecs=opus'
-        : MediaRecorder.isTypeSupported('audio/webm')
-          ? 'audio/webm'
-          : 'audio/mp4';
+      const candidateMimes = [
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/ogg;codecs=opus',
+        'audio/mp4',
+      ];
+      const supportedMime =
+        typeof MediaRecorder.isTypeSupported === 'function'
+          ? candidateMimes.find((m) => MediaRecorder.isTypeSupported(m))
+          : undefined;
 
-      const recorder = new MediaRecorder(stream, { mimeType });
+      const recorder = supportedMime
+        ? new MediaRecorder(stream, { mimeType: supportedMime })
+        : new MediaRecorder(stream);
+      const activeMime = recorder.mimeType || supportedMime || 'audio/webm';
       mediaRecorderRef.current = recorder;
       chunksRef.current = [];
       cancelledRef.current = false;
@@ -88,17 +110,22 @@ export default function VoiceRecorder({
       recorder.onstop = () => {
         const wasCancelled = cancelledRef.current;
         const duration = Math.max(elapsedRef.current, 1);
-        const blob = new Blob(chunksRef.current, { type: mimeType });
+        const blob = new Blob(chunksRef.current, { type: activeMime });
         cleanup();
 
         if (!wasCancelled && blob.size > 0) {
-          const ext = mimeType.includes('mp4') ? 'm4a' : 'webm';
-          const file = new File([blob], `voice-${Date.now()}.${ext}`, { type: mimeType });
+          const ext = activeMime.includes('mp4')
+            ? 'm4a'
+            : activeMime.includes('ogg')
+              ? 'ogg'
+              : 'webm';
+          const file = new File([blob], `voice-${Date.now()}.${ext}`, { type: activeMime });
           onSendVoice(file, duration);
         }
       };
 
       recorder.start();
+      hapticTap();
       setIsRecording(true);
       onRecordingChange?.(true);
       elapsedRef.current = 0;
@@ -109,9 +136,10 @@ export default function VoiceRecorder({
         setElapsed(elapsedRef.current);
       }, 1000);
 
+      const waveIntervalMs = isLiteModeActive() ? 350 : 120;
       waveRef.current = window.setInterval(() => {
         setWaveHeights(Array.from({ length: 24 }, () => Math.round(5 + Math.random() * 22)));
-      }, 120);
+      }, waveIntervalMs);
     } catch {
       toast.error('Microphone permission denied');
       cleanup();
