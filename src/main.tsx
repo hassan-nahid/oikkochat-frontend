@@ -8,6 +8,9 @@ import { store } from './store';
 import { Toaster } from 'sonner';
 import { AccentThemeProvider } from './context/AccentThemeContext';
 import { Capacitor } from '@capacitor/core';
+import { initPerformanceMode } from './lib/performanceMode';
+
+initPerformanceMode();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
