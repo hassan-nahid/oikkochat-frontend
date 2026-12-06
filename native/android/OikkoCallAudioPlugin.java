@@ -30,17 +30,18 @@ public class OikkoCallAudioPlugin extends Plugin {
     private PowerManager.WakeLock proximityWakeLock;
     private PowerManager.WakeLock cpuWakeLock;
     private Object audioFocusRequest;
-    private final AudioManager.OnAudioFocusChangeListener audioFocusListener = focusChange -> {
-        if (callActive && focusChange == AudioManager.AUDIOFOCUS_GAIN) {
-            applyAudioRoute(speakerEnabled);
-        }
-    };
     private AudioDeviceCallback audioDeviceCallback;
     private Runnable pendingReapplyShort;
     private Runnable pendingReapplyLong;
     private boolean speakerEnabled = false;
     private boolean proximityAllowedForCall = false;
     private boolean callActive = false;
+
+    private final AudioManager.OnAudioFocusChangeListener audioFocusListener = focusChange -> {
+        if (this.callActive && focusChange == AudioManager.AUDIOFOCUS_GAIN) {
+            applyAudioRoute(this.speakerEnabled);
+        }
+    };
 
     @PluginMethod
     public void startCallAudio(PluginCall call) {
