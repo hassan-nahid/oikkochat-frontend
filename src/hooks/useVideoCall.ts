@@ -9,7 +9,7 @@ import {
   startOutgoingRingtone,
 } from '../lib/notifications';
 import { clearIncomingCallNotification } from '../lib/capacitorPush';
-import { isLiteModeActive } from '../lib/performanceMode';
+import { getAdaptiveVideoProfile } from '../lib/performanceMode';
 import {
   onNativeAudioRouteChange,
   reapplyNativeCallAudio,
@@ -85,6 +85,7 @@ export const useVideoCall = (socket: Socket | null) => {
   const remoteStreamRef = useRef<MediaStream | null>(null);
   const activePeerIdRef = useRef<string | null>(null);
   const pendingIceCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
+  const iceDisconnectTimerRef = useRef<number | null>(null);
 
   const { user } = useAppSelector((state) => state.auth);
 
@@ -110,9 +111,14 @@ export const useVideoCall = (socket: Socket | null) => {
   const resetCallState = useCallback(() => {
     void clearIncomingCallNotification();
     void stopNativeCallAudio();
+    if (iceDisconnectTimerRef.current) {
+      window.clearTimeout(iceDisconnectTimerRef.current);
+      iceDisconnectTimerRef.current = null;
+    }
     if (connectionRef.current) {
       connectionRef.current.ontrack = null;
       connectionRef.current.onicecandidate = null;
+      connectionRef.current.oniceconnectionstatechange = null;
       connectionRef.current.close();
       connectionRef.current = null;
     }
@@ -223,16 +229,10 @@ export const useVideoCall = (socket: Socket | null) => {
       channelCount: 1,
     };
 
+    const videoProfile = getAdaptiveVideoProfile();
     const videoConstraints: MediaTrackConstraints | false = !isVideo
       ? false
-      : isLiteModeActive()
-        ? {
-            facingMode: 'user',
-            width: { ideal: 640, max: 640 },
-            height: { ideal: 480, max: 480 },
-            frameRate: { ideal: 20, max: 20 },
-          }
-        : { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } };
+      : videoProfile.constraints;
 
     try {
       const mediaStream = await navigator.mediaDevices.getUserMedia({
@@ -306,7 +306,23 @@ export const useVideoCall = (socket: Socket | null) => {
       };
 
       peer.oniceconnectionstatechange = () => {
-        if (peer.iceConnectionState === 'failed') {
+        const state = peer.iceConnectionState;
+        if (state === 'connected' || state === 'completed') {
+          if (iceDisconnectTimerRef.current) {
+            window.clearTimeout(iceDisconnectTimerRef.current);
+            iceDisconnectTimerRef.current = null;
+          }
+        } else if (state === 'disconnected') {
+          // Recover smoothly after brief mobile Wi-Fi <-> 4G handoffs
+          if (!iceDisconnectTimerRef.current) {
+            iceDisconnectTimerRef.current = window.setTimeout(() => {
+              iceDisconnectTimerRef.current = null;
+              if (peer.iceConnectionState === 'disconnected') {
+                peer.restartIce();
+              }
+            }, 3000);
+          }
+        } else if (state === 'failed') {
           peer.restartIce();
         }
       };
@@ -428,8 +444,21 @@ export const useVideoCall = (socket: Socket | null) => {
       const peer = new RTCPeerConnection(rtcConfig);
       connectionRef.current = peer;
 
+      const { maxBitrateBps } = getAdaptiveVideoProfile();
       currentStream.getTracks().forEach((track) => {
-        peer.addTrack(track, currentStream);
+        const sender = peer.addTrack(track, currentStream);
+        if (track.kind === 'video' && maxBitrateBps && typeof sender.getParameters === 'function') {
+          try {
+            const params = sender.getParameters();
+            if (!params.encodings || params.encodings.length === 0) {
+              params.encodings = [{}];
+            }
+            params.encodings[0].maxBitrate = maxBitrateBps;
+            void sender.setParameters(params).catch(() => undefined);
+          } catch {
+            // Older WebViews without setParameters gracefully skip bitrate capping
+          }
+        }
       });
 
       attachPeerHandlers(peer, idToCall);
