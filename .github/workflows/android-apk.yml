@@ -80,35 +80,60 @@ jobs:
             fi
           done
 
-          # Copy custom FullScreenIntent FirebaseMessagingService and native Call Audio / Proximity plugin
+          # Copy custom FullScreenIntent FirebaseMessagingService, Call Audio/Proximity plugin, and Biometric App Lock plugin
           mkdir -p android/app/src/main/java/me/oikko/app
           cp native/android/OikkoMessagingService.java android/app/src/main/java/me/oikko/app/OikkoMessagingService.java
           cp native/android/OikkoCallAudioPlugin.java android/app/src/main/java/me/oikko/app/OikkoCallAudioPlugin.java
+          cp native/android/OikkoBiometricPlugin.java android/app/src/main/java/me/oikko/app/OikkoBiometricPlugin.java
 
-          # Register OikkoCallAudioPlugin inside MainActivity so JS bridge can control earpiece/speaker & proximity sensor
+          # Register native plugins + apply exact WindowInsetsCompat (systemBars + displayCutout + IME)
+          # so Android 8-15, curved displays, and notch/punch-hole phones never overlap or leave dead gaps
           cat << 'JAVA' > android/app/src/main/java/me/oikko/app/MainActivity.java
           package me.oikko.app;
 
+          import android.graphics.Color;
           import android.os.Bundle;
+          import android.view.View;
+          import androidx.core.graphics.Insets;
+          import androidx.core.view.ViewCompat;
+          import androidx.core.view.WindowInsetsCompat;
           import com.getcapacitor.BridgeActivity;
 
           public class MainActivity extends BridgeActivity {
               @Override
               public void onCreate(Bundle savedInstanceState) {
                   registerPlugin(OikkoCallAudioPlugin.class);
+                  registerPlugin(OikkoBiometricPlugin.class);
                   super.onCreate(savedInstanceState);
+
+                  View content = findViewById(android.R.id.content);
+                  if (content != null) {
+                      content.setBackgroundColor(Color.parseColor("#05070a"));
+                      ViewCompat.setOnApplyWindowInsetsListener(content, (v, insets) -> {
+                          Insets bars = insets.getInsets(
+                                  WindowInsetsCompat.Type.systemBars()
+                                          | WindowInsetsCompat.Type.displayCutout()
+                                          | WindowInsetsCompat.Type.ime()
+                          );
+                          v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
+                          return WindowInsetsCompat.CONSUMED;
+                      });
+                  }
               }
           }
           JAVA
 
-          # Add firebase-messaging compile dependency to :app so OikkoMessagingService compiles cleanly
+          # Add firebase-messaging and androidx.biometric dependencies so native plugins compile cleanly
           python3 -c '
           p = "android/app/build.gradle"
           s = open(p).read()
-          dep = "    implementation \"com.google.firebase:firebase-messaging:24.1.0\""
-          if "com.google.firebase:firebase-messaging" not in s:
-              s = s.replace("dependencies {", "dependencies {\n" + dep, 1)
-              open(p, "w").write(s)
+          for dep in [
+              "    implementation \"com.google.firebase:firebase-messaging:24.1.0\"",
+              "    implementation \"androidx.biometric:biometric:1.1.0\"",
+          ]:
+              if dep.strip() not in s:
+                  s = s.replace("dependencies {", "dependencies {\n" + dep, 1)
+          open(p, "w").write(s)
           '
 
           python3 -c '
