@@ -1,4 +1,9 @@
+import { useLiteMode } from '../../hooks/useLiteMode';
+
 export default function AmbientMesh() {
+  const isLite = useLiteMode();
+  if (isLite) return null;
+
   return (
     <div
       aria-hidden="true"
