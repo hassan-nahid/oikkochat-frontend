@@ -78,9 +78,26 @@ jobs:
             fi
           done
 
-          # Copy custom FullScreenIntent FirebaseMessagingService for WhatsApp-style lockscreen calls
+          # Copy custom FullScreenIntent FirebaseMessagingService and native Call Audio / Proximity plugin
           mkdir -p android/app/src/main/java/me/oikko/app
           cp native/android/OikkoMessagingService.java android/app/src/main/java/me/oikko/app/OikkoMessagingService.java
+          cp native/android/OikkoCallAudioPlugin.java android/app/src/main/java/me/oikko/app/OikkoCallAudioPlugin.java
+
+          # Register OikkoCallAudioPlugin inside MainActivity so JS bridge can control earpiece/speaker & proximity sensor
+          cat << 'JAVA' > android/app/src/main/java/me/oikko/app/MainActivity.java
+          package me.oikko.app;
+
+          import android.os.Bundle;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  registerPlugin(OikkoCallAudioPlugin.class);
+                  super.onCreate(savedInstanceState);
+              }
+          }
+          JAVA
 
           # Add firebase-messaging compile dependency to :app so OikkoMessagingService compiles cleanly
           python3 -c '
