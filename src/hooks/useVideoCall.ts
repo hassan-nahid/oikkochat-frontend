@@ -10,6 +10,11 @@ import {
 } from '../lib/notifications';
 import { clearIncomingCallNotification } from '../lib/capacitorPush';
 import { isLiteModeActive } from '../lib/performanceMode';
+import {
+  setNativeSpeaker,
+  startNativeCallAudio,
+  stopNativeCallAudio,
+} from '../lib/callAudio';
 
 export interface CallUser {
   isReceivingCall: boolean;
@@ -71,6 +76,7 @@ export const useVideoCall = (socket: Socket | null) => {
   const [callType, setCallType] = useState<'video' | 'audio'>('video');
   const [callDuration, setCallDuration] = useState(0);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
+  const [isSpeakerOn, setIsSpeakerOn] = useState(false);
 
   const connectionRef = useRef<RTCPeerConnection | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -101,6 +107,7 @@ export const useVideoCall = (socket: Socket | null) => {
 
   const resetCallState = useCallback(() => {
     void clearIncomingCallNotification();
+    void stopNativeCallAudio();
     if (connectionRef.current) {
       connectionRef.current.ontrack = null;
       connectionRef.current.onicecandidate = null;
@@ -124,7 +131,31 @@ export const useVideoCall = (socket: Socket | null) => {
     setCalleeName('');
     setCallDuration(0);
     setIsScreenSharing(false);
+    setIsSpeakerOn(false);
   }, []);
+
+  // Native Android earpiece/speaker routing + proximity sensor screen-off during calls
+  useEffect(() => {
+    if (!isCalling && !callAccepted) return;
+    const isVideo = callType === 'video';
+    setIsSpeakerOn(isVideo);
+    void startNativeCallAudio(isVideo);
+  }, [isCalling, callAccepted, callType]);
+
+  // Ensure native audio mode & proximity wake lock are released if hook unmounts
+  useEffect(() => {
+    return () => {
+      void stopNativeCallAudio();
+    };
+  }, []);
+
+  const toggleSpeaker = useCallback(() => {
+    setIsSpeakerOn((prev) => {
+      const next = !prev;
+      void setNativeSpeaker(next, callType === 'video');
+      return next;
+    });
+  }, [callType]);
 
   // Outgoing dial ringback tone + 45s auto-timeout if unanswered
   useEffect(() => {
@@ -520,10 +551,12 @@ export const useVideoCall = (socket: Socket | null) => {
     callType,
     callDuration,
     isScreenSharing,
+    isSpeakerOn,
     callPeer,
     answerCall,
     rejectCall,
     leaveCall,
     toggleScreenShare,
+    toggleSpeaker,
   };
 };
