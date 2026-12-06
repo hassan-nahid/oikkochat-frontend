@@ -125,10 +125,10 @@ jobs:
                           Insets bars = insets.getInsets(
                                   WindowInsetsCompat.Type.systemBars()
                                           | WindowInsetsCompat.Type.displayCutout()
-                                          | WindowInsetsCompat.Type.ime()
                           );
-                          v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
-                          return WindowInsetsCompat.CONSUMED;
+                          boolean imeVisible = insets.isVisible(WindowInsetsCompat.Type.ime());
+                          v.setPadding(bars.left, bars.top, bars.right, imeVisible ? 0 : bars.bottom);
+                          return insets;
                       });
                       ViewCompat.requestApplyInsets(content);
                   }

@@ -42,12 +42,12 @@ export default function GlassModal({
       onClick={(e) => {
         if (dismissible && e.target === e.currentTarget) onClose();
       }}
-      className={`animate-oikko-fade fixed inset-0 z-50 flex bg-[#020507]/70 px-4 pb-[max(16px,env(safe-area-inset-bottom,0px))] pt-[max(16px,env(safe-area-inset-top,0px))] backdrop-blur-xl ${
+      className={`animate-oikko-fade fixed inset-0 z-50 flex overflow-y-auto bg-[#020507]/70 px-4 pb-[max(16px,env(safe-area-inset-bottom,0px))] pt-[max(16px,env(safe-area-inset-top,0px))] backdrop-blur-xl ${
         alignTop ? 'items-start pt-[max(12vh,env(safe-area-inset-top,0px))]' : 'items-center justify-center'
       }`}
     >
       <div
-        className={`oikko-glass-strong animate-oikko-pop mx-auto w-full overflow-hidden rounded-[28px] ${maxWidthClass}`}
+        className={`oikko-glass-strong animate-oikko-pop my-auto mx-auto w-full overflow-hidden rounded-[28px] ${maxWidthClass}`}
       >
         {(title || icon) && (
           <div className="flex items-center gap-3 border-b border-white/[0.08] px-5 py-4">
