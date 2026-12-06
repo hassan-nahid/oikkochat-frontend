@@ -9,6 +9,7 @@ import {
   startOutgoingRingtone,
 } from '../lib/notifications';
 import { clearIncomingCallNotification } from '../lib/capacitorPush';
+import { isLiteModeActive } from '../lib/performanceMode';
 
 export interface CallUser {
   isReceivingCall: boolean;
@@ -170,9 +171,20 @@ export const useVideoCall = (socket: Socket | null) => {
       channelCount: 1,
     };
 
+    const videoConstraints: MediaTrackConstraints | false = !isVideo
+      ? false
+      : isLiteModeActive()
+        ? {
+            facingMode: 'user',
+            width: { ideal: 640, max: 640 },
+            height: { ideal: 480, max: 480 },
+            frameRate: { ideal: 20, max: 20 },
+          }
+        : { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } };
+
     try {
       const mediaStream = await navigator.mediaDevices.getUserMedia({
-        video: isVideo ? { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } : false,
+        video: videoConstraints,
         audio: audioConstraints,
       });
       mediaStream.getAudioTracks().forEach((track) => {
