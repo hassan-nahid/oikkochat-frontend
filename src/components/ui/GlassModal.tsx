@@ -9,6 +9,7 @@ interface GlassModalProps {
   icon?: ReactNode;
   maxWidthClass?: string;
   alignTop?: boolean;
+  dismissible?: boolean;
   children: ReactNode;
 }
 
@@ -20,16 +21,17 @@ export default function GlassModal({
   icon,
   maxWidthClass = 'max-w-[500px]',
   alignTop = false,
+  dismissible = true,
   children,
 }: GlassModalProps) {
   useEffect(() => {
-    if (!open) return;
+    if (!open || !dismissible) return;
     const handleKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleKey);
     return () => window.removeEventListener('keydown', handleKey);
-  }, [open, onClose]);
+  }, [open, dismissible, onClose]);
 
   if (!open) return null;
 
@@ -38,7 +40,7 @@ export default function GlassModal({
       role="dialog"
       aria-modal="true"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (dismissible && e.target === e.currentTarget) onClose();
       }}
       className={`animate-oikko-fade fixed inset-0 z-50 flex bg-[#020507]/70 px-4 pb-[max(16px,env(safe-area-inset-bottom,0px))] pt-[max(16px,env(safe-area-inset-top,0px))] backdrop-blur-xl ${
         alignTop ? 'items-start pt-[max(12vh,env(safe-area-inset-top,0px))]' : 'items-center justify-center'
@@ -61,14 +63,16 @@ export default function GlassModal({
               {title && <h2 className="truncate text-base font-extrabold text-[#eef3f6]">{title}</h2>}
               {subtitle && <p className="truncate text-xs text-[#8895a1]">{subtitle}</p>}
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close modal"
-              className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-[14px] text-[#8895a1] transition hover:bg-white/[0.08] hover:text-[#eef3f6]"
-            >
-              <X className="h-5 w-5" />
-            </button>
+            {dismissible && (
+              <button
+                type="button"
+                onClick={onClose}
+                aria-label="Close modal"
+                className="grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-[14px] text-[#8895a1] transition hover:bg-white/[0.08] hover:text-[#eef3f6]"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            )}
           </div>
         )}
         {children}
