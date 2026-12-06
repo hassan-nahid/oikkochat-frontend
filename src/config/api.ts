@@ -147,13 +147,32 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
+const PUBLIC_AUTH_PATHS = ['/auth/login', '/user/register', '/auth/refresh-token', '/otp/'];
+
+function isPublicAuthRequest(url?: string): boolean {
+  if (!url) return false;
+  return PUBLIC_AUTH_PATHS.some((path) => url.includes(path));
+}
+
 // Response interceptor for automatic token refresh without false logouts on offline/cold-start
 api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config;
 
-    if (error.response?.status === 401 && originalRequest && !originalRequest._retry) {
+    if (
+      error.response?.status === 401 &&
+      originalRequest &&
+      !originalRequest._retry &&
+      !isPublicAuthRequest(originalRequest.url)
+    ) {
+      const hasSession = Boolean(
+        localStorage.getItem('accessToken') || localStorage.getItem('refreshToken')
+      );
+      if (!hasSession) {
+        return Promise.reject(error);
+      }
+
       originalRequest._retry = true;
 
       const { accessToken, authInvalid } = await refreshAccessTokenDetailed();
