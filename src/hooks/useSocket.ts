@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { Socket } from 'socket.io-client';
+import { Capacitor } from '@capacitor/core';
+import { App as CapApp } from '@capacitor/app';
 import { useAppSelector } from './useRedux';
 import { initializeSocket, disconnectSocket, getSocket, subscribeSocket } from '../config/socket';
 import { ensureFreshAccessToken, refreshAccessToken } from '../config/api';
@@ -71,6 +73,17 @@ export const useSocket = (): Socket | null => {
       }
     };
 
+    let hadDisconnected = false;
+    const handleDisconnect = () => {
+      hadDisconnected = true;
+    };
+    const handleConnect = () => {
+      if (hadDisconnected) {
+        hadDisconnected = false;
+        window.dispatchEvent(new CustomEvent('oikko:socket-reconnected'));
+      }
+    };
+
     // Periodic silent refresh check while app stays open
     const refreshInterval = window.setInterval(() => {
       if (document.visibilityState !== 'hidden') {
@@ -78,7 +91,18 @@ export const useSocket = (): Socket | null => {
       }
     }, 10 * 60 * 1000);
 
+    // Capacitor native foreground resume listener (more reliable than visibilitychange on Android)
+    const appStateListener = Capacitor.isNativePlatform()
+      ? CapApp.addListener('appStateChange', ({ isActive }) => {
+          if (isActive) {
+            void handleResume();
+          }
+        })
+      : null;
+
     s.on('connect_error', handleConnectError);
+    s.on('disconnect', handleDisconnect);
+    s.on('connect', handleConnect);
     document.addEventListener('visibilitychange', handleResume);
     window.addEventListener('online', handleResume);
     window.addEventListener('focus', handleResume);
@@ -86,9 +110,14 @@ export const useSocket = (): Socket | null => {
     return () => {
       window.clearInterval(refreshInterval);
       s.off('connect_error', handleConnectError);
+      s.off('disconnect', handleDisconnect);
+      s.off('connect', handleConnect);
       document.removeEventListener('visibilitychange', handleResume);
       window.removeEventListener('online', handleResume);
       window.removeEventListener('focus', handleResume);
+      if (appStateListener) {
+        void appStateListener.then((h) => h.remove());
+      }
       unsubscribe();
     };
   }, [isAuthenticated]);
